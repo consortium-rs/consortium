@@ -15,11 +15,13 @@ submodules, and `just pac-verify` fails when it is not. The pipeline, in order:
 3. Apply IR corrections (`patches/ir/*.diff`), before anything reads the chip dumps.
 4. `annotate_chips.py` adds each peripheral's interrupt lines and clock gate to the
    corrected chip dumps.
-5. Rewrite `crates/consortium-data/database/signal/` with `parse_signals_stm32.py --all`
-   and `parse_signals_nxp.py --all`, which match signals against the corrected dumps.
-6. `gen_interrupts.py` and `gen_peripherals.py` write the PAC interrupt tables and the
+5. `gen_soc.py` merges each family's dumps into one chip-wide peripheral list,
+   `database/soc/<family>.json`. i.MX 91 has no dump, so its list comes from its header.
+6. Rewrite `crates/consortium-data/database/signal/` with `parse_signals_stm32.py --all`
+   and `parse_signals_nxp.py --all`, which match signals against that list.
+7. `gen_interrupts.py` and `gen_peripherals.py` write the PAC interrupt tables and the
    HAL singleton maps; `gen_blocks.py` runs the pinned chiptool over the `BLOCKS` map.
-7. Format the Rust (`rustfmt`), apply corrections to it (`patches/generated/*.diff`),
+8. Format the Rust (`rustfmt`), apply corrections to it (`patches/generated/*.diff`),
    and format the IR with `vp fmt`.
 
 Correct the parsers where you can. Where you cannot — a register the header omits, an
@@ -100,6 +102,7 @@ python scripts/parse_nxp.py --all                  # Parse all families
 - `imx93_cm33` → MIMX9352_cm33 chip + MIMX9352_cm33_COMMON.h
 - `imx95_cm7` → MIMX9596_cm7 chip + MIMX9596_cm7_COMMON.h
 - `imx952_cm7` → MIMX9529_cm7 chip + MIMX9529_cm7_COMMON.h
+- `imx937_cm7` → MIMX9375_cm7 chip + MIMX9375_cm7_COMMON.h (best effort, no public manual)
 
 The i.MX 95 M7 header omits the ELE mailboxes. In `imx-sm/devices/MIMX95`,
 `MIMX95_FSB.h` and `MIMX95_MU.h` give the FSB and MU_ELE0 addresses.
@@ -128,7 +131,7 @@ those descriptions and checks the vector numbers against IMX95RM.
 
 Read each vendor's pin-mux and DMA-request tables and write one
 `crates/consortium-data/database/signal/<family>.json` per die family (`stm32mp21`,
-`stm32mp23`, `stm32mp25`, `mimx93`, `mimx95`, `mimx952`). The two parsers differ only in what they
+`stm32mp23`, `stm32mp25`, `mimx91`, `mimx93`, `mimx937`, `mimx95`, `mimx952`). The two parsers differ only in what they
 read; both emit the schema documented in `signal_db.py`, which also holds the shared
 peripheral matching and the deterministic writer.
 
@@ -194,7 +197,7 @@ core reaches the gate controller, and the i.MX 93 LPCG offsets match Linux's
 `clk-imx93.c` (an independent source).
 
 For the PAC crates it checks that every generated block with a per-die IR file
-(`_mimx952`, `_stm32mp21`) has that die's module in `gen_blocks.BLOCKS` and is
+(`_mimx952`, `_mimx937`, `_stm32mp21`) has that die's module in `gen_blocks.BLOCKS` and is
 mounted under the shared name in `peripherals/mod.rs`.
 
 The clock annotator reads the extracted STM32MP21, STM32MP25, and i.MX93

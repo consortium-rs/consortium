@@ -43,7 +43,7 @@ STM32MP257F-DK, FRDM-IMX93 and FRDM-IMX95 are Started. SUP-G takes them to Quali
 
 ### Targets
 
-Only chips with [full support](index.md#chip-support) belong here. i.MX 91 has no real-time core, so it gets partial support through [TCH-I](toolchain.md#tch-i-chip-support). Each row with a cycle has its toolchain half there too.
+Only chips with [full support](index.md#chip-support), or started towards it, belong here. i.MX 91 has no real-time core, so it gets partial support through [TCH-I](toolchain.md#tch-i-chip-support). Each row with a cycle has its toolchain half there too.
 A row is done when its chip is Prepared. Record later board results in the [board changelog](../changelog/boards.md).
 
 | ID       | Family and target                  | Prepared by | To prepare                                                                                                   | First board run                                                                     |
@@ -59,7 +59,7 @@ A row is done when its chip is Prepared. Record later board results in the [boar
 
 i.MX 937 starts in the first cycle and takes three:
 
-- [ ] **C3.2.1 PAC** _(v0.10)_ Add the interrupt map and generate the PAC, with the chip data from TCH-I2.1.
+- [ ] **C3.2.1 PAC** _(v0.10)_ Started (2027-01-02), best effort. To finish: check the interrupt map against the reference manual once NXP publishes it.
 - [ ] **C3.2.2 HAL** _(v0.11)_ Add the chip to the i.MX 9 HAL with its clocks and DMA requests.
 - [ ] **C3.2.3 Suites** _(v0.12)_ Build the i.MX 95 suites for it with SUP-C3.1, then label it Prepared.
 

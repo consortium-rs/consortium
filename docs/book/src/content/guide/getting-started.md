@@ -25,14 +25,17 @@ package letters.
 | `mimx95`    | 9534, 9536, 9546, 9554, 9556, 9586, 9594, 9596             | FRDM-IMX95         |
 | `stm32mp23` | 231, 233, 235                                              | Not on hardware    |
 | `stm32mp21` | 211, 213, 215                                              | Not on hardware    |
+| `mimx91`    | 9101, 9111, 9121, 9131                                     | Not on hardware    |
 | `mimx952`   | 9522, 9523, 9524, 9525, 9528, 9529                         | Not on hardware    |
+
+`mimx91` has no real-time core, so its project has the Linux application and no firmware.
 
 For a part that is not on the listed board, set `devkit` and check the memory settings
 against your board's reserved memory.
 
 v0.9.0 and earlier accept only `stm32mp257f`, `mimx9352` and `mimx9596`.
 
-Without `--emit`, `csti check` also type-checks both programs. That needs the target's
+Without `--emit`, `csti check` also type-checks every program. That needs the target's
 sysroot: set `[profile] sysroot`, export `SDKTARGETSYSROOT`, or use `/` on an aarch64
 Linux host.
 

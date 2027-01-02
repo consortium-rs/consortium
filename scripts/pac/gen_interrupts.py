@@ -51,6 +51,7 @@ TARGETS = [
     ("stm32mp21_cm33", "crates/consortium-pac-stm32mp2/src/interrupts/stm32mp21"),
     ("mimx95_cm7", "crates/consortium-pac-imx9/src/interrupts/imx95"),
     ("mimx952_cm7", "crates/consortium-pac-imx9/src/interrupts/imx952"),
+    ("mimx937_cm7", "crates/consortium-pac-imx9/src/interrupts/imx937"),
     ("mimx93_cm33", "crates/consortium-pac-imx9/src/interrupts/imx93"),
 ]
 

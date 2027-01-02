@@ -41,6 +41,7 @@
       - [Simplify](dev/roadmap/archive/2026/simplify.md)
       - [Board Runs](dev/roadmap/archive/2026/board-runs.md)
   - [Changelog](dev/changelog/index.md)
+    - [Toolchain](dev/changelog/toolchain.md)
     - [Support](dev/changelog/support.md)
     - [Communication](dev/changelog/communication.md)
     - [Expansion](dev/changelog/expansion.md)

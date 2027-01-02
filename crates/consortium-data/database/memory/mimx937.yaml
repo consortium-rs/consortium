@@ -1,0 +1,257 @@
+name: MIMX937
+# Best effort. NXP has published no i.MX 937 data sheet or reference manual (as of
+# January 2, 2027), so nothing here cites a page, and nothing has run on silicon.
+# Each block names its source. "Inferred" marks a value no i.MX 937 source states.
+trm: not published for i.MX 937
+ap: ca55
+interrupt_parent: gic
+# imx-sm `devices/MIMX937`: the CM33 runs the System Manager. NXP's
+# `imx937-frdm.dts` loads the CM7 over remoteproc.
+cp:
+  - name: cm33
+    variant: manager
+  - name: cm7
+    variant: remote
+platform:
+  scmi:
+    # SCMI_AGENT0 in the NXP imx-sm android-17.0.0_1.0.0 configuration below. NXP
+    # ships no i.MX 937 EVK configuration.
+    - agent: M7
+      core: cm7
+      source: [mx937frdm, mx937frdmrpmsg]
+      doorbell: MU5
+      window: a
+      # `shmem` is a canonical offset, like the parties' `memory` below; a core
+      # adds `peripheral.aliases` for its world (the M7: 0x40000000).
+      channels:
+        - db: 0
+          kind: a2p
+          completion: doorbell
+          shmem: { base: 0x04611000, length: 0x80 }
+          check: crc32
+        - db: 1
+          kind: p2a_notify
+          shmem: { base: 0x04611080, length: 0x80 }
+          check: crc32
+        - db: 2
+          kind: p2a_priority
+          shmem: { base: 0x04611100, length: 0x80 }
+          check: crc32
+remoteproc:
+  cm7:
+    # NXP's linux-imx builds `imx937-frdm.dts` from the i.MX 952 board file, whose
+    # CM7 node has this compatible and the resource table at 0x88220000. Mainline
+    # Linux has no i.MX 937. MCUX's `MIMX9375_cm7_ddr_ram.ld` puts `m_interrupts`
+    # and `m_text` at 0x80000000 and 0x80001000. The lengths of `flash` and `ram`
+    # are inferred: they split the 16 MiB i.MX 95's `m7_reserved` has there.
+    compatible: fsl,imx95-cm7
+    vector_section: .interrupts
+    vector_placement: flash
+    vector:
+      name: m_interrupts
+      read: true
+      write: false
+      execute: true
+      window:
+        origin: 0x80000000
+        length: 0x00001000
+        reserve: true
+    flash:
+      origin: 0x80001000
+      length: 0x007ff000
+      reserve: true
+    shmem:
+      name: m_rsc_tbl_in_dram
+      read: true
+      write: true
+      execute: false
+      # NXP's `imx952-frdm.dtsi` reserves exactly 0x1000 here
+      # (`rsc-table@88220000`); a longer window would partially overlap it.
+      window:
+        origin: 0x88220000
+        length: 0x00001000
+        reserve: true
+    ram:
+      origin: 0x80800000
+      length: 0x00800000
+      reserve: true
+memory:
+  aliases:
+    - offset: 0x20000000
+      secure: false
+    - offset: 0x30000000
+      secure: true
+  # Access to memory is granted per logical machine by the System Manager, not
+  # by the bus. `visible` follows imx-sm `configs/mx937frdm.cfg` and
+  # `configs/other/mx937frdmrpmsg.cfg`, which agree on both windows below.
+  regions:
+    # OCRAM is 0x00480000..0x004D8000 (352 KiB). The configurations give the
+    # first 256 KiB to the secure A55 and the M7 none. Only the top 96 KiB are
+    # open to non-secure Linux.
+    - name: OCRAM
+      type: sram
+      base: 0x004C0000
+      length: 0x00018000
+      visible: [ap]
+    # The DDR window both the M7 and non-secure Linux are granted. NXP's
+    # `imx952-frdm.dtsi`, which the i.MX 937 FRDM includes, reserves
+    # 0x88000000..0x88120000 (vrings and the vdev buffer), 0x88220000 (the
+    # resource table) and 0x88300000..0x88600000 (video firmware) inside it.
+    - name: DDR
+      type: dram
+      base: 0x88000000
+      length: 0x02000000
+      visible: [ap, cm7]
+peripheral:
+  aliases:
+    - address: 0x50000000
+      secure: true
+    - address: 0x40000000
+      secure: false
+  # Window addresses and interrupts are those of NXP's i.MX 937 headers: MCUX
+  # `MIMX9375_cm7_COMMON.h`, and imx-sm `MIMX9375_cm33_COMMON.h`, whose numbers
+  # are also the GIC's. Which core uses which window follows the configurations
+  # above and NXP's device trees.
+  doorbells:
+    - name: MU1
+      type: mu
+      length: 0x00020000
+      window_length: 0x00010000
+      parties:
+        - core: linux
+          window: a
+          irq: 224
+          memory: 0x04220000
+        - core: optee
+          window: a
+          irq: 224
+          memory: 0x04220000
+        - core: cm33
+          window: b
+          irq: 225
+          memory: 0x04230000
+        - core: cm33-s
+          window: b
+          irq: 225
+          memory: 0x04230000
+      channels: 8
+    - name: MU2
+      type: mu
+      length: 0x00020000
+      window_length: 0x00010000
+      parties:
+        - core: linux
+          window: a
+          irq: 226
+          memory: 0x045B0000
+        - core: optee
+          window: a
+          irq: 226
+          memory: 0x045B0000
+        - core: cm33
+          window: b
+          irq: 227
+          memory: 0x045C0000
+        - core: cm33-s
+          window: b
+          irq: 227
+          memory: 0x045C0000
+      channels: 8
+    - name: MU3
+      type: mu
+      length: 0x00020000
+      window_length: 0x00010000
+      parties:
+        - core: linux
+          window: a
+          irq: 228
+          memory: 0x045D0000
+        - core: optee
+          window: a
+          irq: 228
+          memory: 0x045D0000
+        - core: cm33
+          window: b
+          irq: 229
+          memory: 0x045E0000
+        - core: cm33-s
+          window: b
+          irq: 229
+          memory: 0x045E0000
+      channels: 8
+    - name: MU4
+      type: mu
+      length: 0x00020000
+      window_length: 0x00010000
+      parties:
+        - core: linux
+          window: a
+          irq: 230
+          memory: 0x045F0000
+        - core: optee
+          window: a
+          irq: 230
+          memory: 0x045F0000
+        - core: cm33
+          window: b
+          irq: 231
+          memory: 0x04600000
+        - core: cm33-s
+          window: b
+          irq: 231
+          memory: 0x04600000
+      channels: 8
+    - name: MU5
+      type: mu
+      length: 0x00020000
+      window_length: 0x00010000
+      parties:
+        - core: cm7
+          window: a
+          irq: 205
+          memory: 0x04610000
+        - core: cm33
+          window: b
+          irq: 232
+          memory: 0x04620000
+        - core: cm33-s
+          window: b
+          irq: 232
+          memory: 0x04620000
+      channels: 8
+    - name: MU7
+      type: mu
+      length: 0x00020000
+      window_length: 0x00010000
+      parties:
+        - core: linux
+          window: a
+          irq: 234
+          memory: 0x02050000
+        - core: optee
+          window: a
+          irq: 234
+          memory: 0x02050000
+        - core: cm7
+          window: b
+          irq: 207
+          memory: 0x02060000
+      channels: 8
+    - name: MU8
+      type: mu
+      length: 0x00020000
+      window_length: 0x00010000
+      parties:
+        - core: linux
+          window: a
+          irq: 235
+          memory: 0x02350000
+        - core: optee
+          window: a
+          irq: 235
+          memory: 0x02350000
+        - core: cm7
+          window: b
+          irq: 208
+          memory: 0x02360000
+      channels: 8

@@ -201,7 +201,7 @@ pub(super) fn initialize_all(
     let rpmsg_types = &rpmsg.items;
     let rpmsg_install = &rpmsg.install;
     let installer = if core == VisibleCore::Ap {
-        let uio_ident = if installs.is_empty() && !rpmsg.markers.is_empty() {
+        let uio_ident = if installs.is_empty() {
             quote::format_ident!("_uio")
         } else {
             uio_ident.clone()

@@ -16,7 +16,10 @@
 
 //! Manifest resolvers and validation for the current schema.
 
-use std::collections::{BTreeSet, HashMap, hash_map::Entry};
+use std::{
+    collections::{BTreeSet, HashMap, hash_map::Entry},
+    num::NonZeroU32,
+};
 
 use consortium_data::{
     config::{Config, IpcPattern, MemoryRegion, Party, VisibleCore, pin::Drive},
@@ -562,6 +565,22 @@ impl Resolver<'_> {
         let chip = &self.config.profile.chip;
         consortium_core::log::trace!("validating manifest against chip '{}'", chip);
 
+        let mut endpoints: Vec<_> = self.config.endpoints.keys().collect();
+        endpoints.sort_by_key(|party| party.to_string());
+        for party in endpoints {
+            if !self.target.has_core(party.core()) {
+                report(
+                    CfgError::EndpointNotVisible {
+                        core: party.core().to_string(),
+                        chip: chip.clone(),
+                        available: self.target.controller_cores(),
+                    },
+                    path("endpoints").key(party.to_string()),
+                    None,
+                )?;
+            }
+        }
+
         let windows = self.shared_windows();
         let windows = self.validate_memory(&windows, validation, report)?;
         self.validate_ipc(validation, report)?;
@@ -1011,7 +1030,7 @@ impl Resolver<'_> {
                                 channels: doorbell.channels,
                                 chip: chip.clone(),
                                 trm: self.target.database.trm.clone(),
-                                page: doorbell.channel_page,
+                                page: doorbell.channel_page.and_then(NonZeroU32::new),
                             },
                             chan_path,
                             None,
@@ -1390,23 +1409,13 @@ impl Resolver<'_> {
     /// Builds a [`CfgError::RegionOutOfBounds`] annotated with the chip's TRM
     /// URL and the memory-map page(s), so the user knows where to look.
     fn region_out_of_bounds(&self, region: &str, base: u32, end: u32) -> CfgError {
-        let pages = self
-            .target
-            .database
-            .memory
-            .trm_page
-            .iter()
-            .map(u32::to_string)
-            .collect::<Vec<_>>()
-            .join(", ");
-
         CfgError::RegionOutOfBounds {
             region: region.to_string(),
             base,
             end,
             chip: self.config.profile.chip.clone(),
             trm: self.target.database.trm.clone(),
-            pages,
+            pages: self.target.database.memory.trm_page.clone(),
         }
     }
 
@@ -1419,7 +1428,10 @@ impl Resolver<'_> {
             .peripheral
             .doorbells
             .iter()
-            .map(|entry| format!("{} (TRM p. {})", entry.name, entry.page))
+            .map(|entry| match entry.page {
+                Some(page) => format!("{} (TRM p. {page})", entry.name),
+                None => entry.name.clone(),
+            })
             .collect::<Vec<_>>()
             .join(", ");
 
@@ -1441,11 +1453,11 @@ impl Resolver<'_> {
         let available = doorbell
             .parties
             .iter()
-            .map(|entry| {
-                format!(
-                    "{} (TRM memory p. {}, IRQ p. {})",
-                    entry.core, entry.page_memory, entry.page_irq
-                )
+            .map(|entry| match (entry.page_memory, entry.page_irq) {
+                (Some(memory), Some(irq)) => {
+                    format!("{} (TRM memory p. {memory}, IRQ p. {irq})", entry.core)
+                }
+                _ => entry.core.to_string(),
             })
             .collect::<Vec<_>>()
             .join(", ");
@@ -1456,7 +1468,7 @@ impl Resolver<'_> {
             chip: self.config.profile.chip.clone(),
             available,
             trm: self.target.database.trm.clone(),
-            page: doorbell.party_page,
+            page: doorbell.party_page.and_then(NonZeroU32::new),
         }
     }
 

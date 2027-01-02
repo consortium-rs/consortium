@@ -281,6 +281,7 @@ fn controller_pins_lower_through_the_imx95_family_scmi_backend() {
     for fixture in [
         include_str!("configs/imx95/Consortium.toml"),
         include_str!("configs/imx952/Consortium.toml"),
+        include_str!("configs/imx937/Consortium.toml"),
     ] {
         let gpio_pin = format!(
             "{fixture}\n[gpio]\nGPIO_IO00 = {{ owner = \"cm7\", mode = \"output\" }}\n\

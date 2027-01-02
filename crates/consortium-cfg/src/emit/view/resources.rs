@@ -48,15 +48,13 @@ pub(super) fn grid(ir: &SystemIr, diagnostics: &[Diagnostic], linux: Option<&Pat
     let mut columns: Vec<_> = cores.iter().map(ToString::to_string).collect();
     columns.extend(["platform".to_owned(), "board".to_owned()]);
     let maps: Vec<_> = cores.iter().map(|c| t.chipmap(*c).ok().flatten()).collect();
-    for map in maps.iter().flatten() {
-        for p in map.peripheral_entries() {
-            let kind = if p.kind() == "dma_channel" {
-                "dma"
-            } else {
-                "peripheral"
-            };
-            keys.entry((kind, p.name.clone())).or_default();
-        }
+    for p in t.soc().peripherals() {
+        let kind = if p.kind() == "dma_channel" {
+            "dma"
+        } else {
+            "peripheral"
+        };
+        keys.entry((kind, p.name.clone())).or_default();
     }
     let mut rows = Vec::new();
     for ((kind, name), resource) in keys {

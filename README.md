@@ -33,13 +33,15 @@ a Rust framework for building both sides as one project. You describe the system
 
 ## What is supported
 
-| Chip                 | Firmware core | Status                      |
-| -------------------- | ------------- | --------------------------- |
-| STM32MP25            | Cortex-M33    | Runs on hardware            |
-| i.MX 93              | Cortex-M33    | Runs on hardware            |
-| i.MX 95              | Cortex-M7     | Runs on hardware            |
-| STM32MP23, STM32MP21 | Cortex-M33    | Tested without a board only |
-| i.MX 952             | Cortex-M7     | Tested without a board only |
+| Chip                 | Firmware core | Status                                           |
+| -------------------- | ------------- | ------------------------------------------------ |
+| STM32MP25            | Cortex-M33    | Runs on hardware                                 |
+| i.MX 93              | Cortex-M33    | Runs on hardware                                 |
+| i.MX 95              | Cortex-M7     | Runs on hardware                                 |
+| STM32MP23, STM32MP21 | Cortex-M33    | Tested without a board only                      |
+| i.MX 952             | Cortex-M7     | Tested without a board only                      |
+| i.MX 91              | None          | Linux side only, tested without a board          |
+| i.MX 937             | Cortex-M7     | Started: chip data and PAC only, no firmware yet |
 
 Shared memory and RPMsg pass on all three chips that run on hardware. UART and CAN channels
 have not been tested between two boards yet. See the

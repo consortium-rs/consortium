@@ -1,6 +1,6 @@
 {
   "package": "FCBGA208-9x9",
-  "parts": ["MIMX93xxxVX"],
+  "parts": ["MIMX91xxxVX", "MIMX93xxxVX"],
   "frame": "Package center at (0, 0), X right, Y up, A1 upper left.",
   "source": {
     "method": "calculated, assuming a centered square grid",

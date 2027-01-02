@@ -7,7 +7,7 @@ One timeline of what Consortium completed and when, from the first commit on
   run, from the [engineering logs](../verification/log/index.md).
 - **IDs** follow the [roadmap year](../roadmap/index.md#reading-older-ids). See the [2026 archive](../roadmap/archive/2026/index.md) for original IDs. Work from before the roadmap existed
   (before 2026-10-04) has none, except where a roadmap item later took it over.
-- **Detail** lives in each layer's changelog: [Support](support.md) for `SUP`,
+- **Detail** lives in each layer's changelog: [Toolchain](toolchain.md) for `TCH`, [Support](support.md) for `SUP`,
   [Communication](communication.md) for `COM`, [Expansion](expansion.md) for `EXP`,
   [Board Verification](boards.md) for `BRD` and [Maintenance](maintenance.md) for `CLN`.
   This page has one line per milestone and links there.
@@ -21,6 +21,12 @@ codecs), **cfg** (manifest, pipeline, generated code), **HAL** (PACs, chip HALs,
 
 ## Unreleased
 
+- **2027-01-02** **Data/cfg.** `TCH-I1.1` i.MX 91 data and manifests without a real-time
+  core. An endpoint for a core the chip lacks is now an error on every chip.
+- **2027-01-02** **CLI.** `csti new` has a Linux-only i.MX 91 template, for the FRDM-IMX91.
+  It has not run on hardware.
+- **2027-01-02** **Data/HAL.** `TCH-I2.1`, `SUP-C3.2.1` i.MX 937 data and PAC _started_, best effort:
+  no public manual, some values inferred, never run.
 - **CLI.** `csti new --chip` takes a family and its suffixes, and asks for the ones you
   leave out. The manifest records the part up to its package letters. Templates now cover
   every line of STM32MP21, STM32MP23, STM32MP25, i.MX 93, i.MX 95 and i.MX 952. The

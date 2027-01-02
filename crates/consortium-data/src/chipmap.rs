@@ -58,10 +58,10 @@ struct Embedded {
 /// the same IP. `scripts/pac/gen_peripherals.py` uses the same figure.
 const INPUTS_PER_OUTPUT: u16 = 64;
 
-/// The first steered source number on the i.MX 95/952 CM7, whose NVIC has 240
+/// The first steered source number on the i.MX 937/95/952 CM7, whose NVIC has 240
 /// lines. Input 0 is not this number: on the FRDM-IMX95 MU7_A (244),
 /// MSGINTR1 (246) and MSGINTR2 (247) assert inputs 10, 12 and 13, so the
-/// base is 234 (SUP-A3, December 3, 2026; i.MX 952 assumed alike).
+/// base is 234 (SUP-A3, December 3, 2026; i.MX 937 and 952 assumed alike).
 const FIRST_STEERED: u16 = 240;
 
 /// All bundled per-core chip dumps.
@@ -114,6 +114,13 @@ const CHIPS: &[Embedded] = &[
         pac: true,
         steer_base: Some(234),
         json: include_str!("../database/chip/mimx95_cm7.json"),
+    },
+    Embedded {
+        family: "mimx937",
+        core: "cm7",
+        pac: true,
+        steer_base: Some(234),
+        json: include_str!("../database/chip/mimx937_cm7.json"),
     },
     Embedded {
         family: "mimx93",
@@ -709,7 +716,7 @@ mod tests {
 
     /// An i.MX 952 CM7 shares IP names with the i.MX 95 CM7 but not their
     /// addresses (its LPUART3–8, CAN2/3, and MU7/8 all move), so it must get
-    /// its own map. i.MX 937 has no bundled dump at all.
+    /// its own map. i.MX 937 follows i.MX 952.
     #[test]
     fn imx952_cm7_has_its_own_map() {
         let imx952 = load("mimx95294avzxn", "cm7").expect("i.MX 952 cm7 should resolve");
@@ -722,13 +729,17 @@ mod tests {
             imx95.peripheral("LPUART1").unwrap().base
         );
         assert!(!imx952.contains_peripheral("CAN4"));
+        let imx937 = load("mimx9375", "cm7").expect("i.MX 937 cm7 should resolve");
+        assert_eq!(imx937.peripheral("LPUART3").unwrap().base, 0x4219_0000);
+        assert!(imx937.has_pac_interrupts());
         assert!(imx952.has_pac_interrupts());
     }
 
     #[test]
-    fn rejects_imx937_and_the_imx952_cm33() {
+    fn rejects_imx91_and_the_imx952_cm33() {
+        // i.MX 91 has no real-time core, and Linux's view is not a per-core map.
         assert!(matches!(
-            load("mimx9375", "cm7"),
+            load("mimx9131", "ca55"),
             Err(DataError::ChipMapUnavailable { .. })
         ));
         // The bundled i.MX 952 dump is the CM7's; the CM33 runs the System Manager.
@@ -860,7 +871,7 @@ mod tests {
             assert_eq!(root.name, format!("ck_flexgen_{index}"));
             assert_eq!(root.index, Some(index));
         }
-        for chip in ["mimx9596xvt", "mimx95294avzxn"] {
+        for chip in ["mimx9596xvt", "mimx95294avzxn", "mimx9375"] {
             let map = load(chip, "cm7").unwrap();
             assert_eq!(
                 map.peripheral("LPIT1").unwrap().clock,
@@ -875,8 +886,8 @@ mod tests {
 
     #[test]
     fn the_imx95_m7_records_its_own_root_for_systick() {
-        // imx-sm `CLOCK_ROOT_M7` (54) + `CLOCK_NUM_SRC` (41), on both dies.
-        for chip in ["mimx9596xvt", "mimx95294avzxn"] {
+        // imx-sm `CLOCK_ROOT_M7` (54) + `CLOCK_NUM_SRC` (41), on all three dies.
+        for chip in ["mimx9596xvt", "mimx95294avzxn", "mimx9375"] {
             let map = load(chip, "cm7").unwrap();
             assert_eq!(
                 map.core_clock(),

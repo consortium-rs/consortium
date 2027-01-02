@@ -1,0 +1,49 @@
+error[CFG0114]: [endpoints] names core 'cm33', but chip 'mimx9131dvvxj' has no controller core
+  ┌─ cfg0114/Consortium.toml:8:9
+  │
+8 │ cm33  = "./firmware"
+  │         ^^^^^^^^^^^^
+  │
+  = help: some of the errors below may have the same cause, so check the chip's available cores before you retry
+
+error[CFG0403]: dbg.cm33.memory spans 0x20480000..0x20482000, which is not contained in any memory region of chip 'mimx9131dvvxj'. Check the SRAM memory map in the TRM (https://www.nxp.com/docs/en/reference-manual/IMX91RM.pdf) p. 30, 39
+   ┌─ cfg0114/Consortium.toml:11:10
+   │
+11 │ memory = { base = 0x20480000, length = 0x2000 }
+   │          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[CFG0403]: ipc.channel[0].config.memory spans 0x20484000..0x20488000, which is not contained in any memory region of chip 'mimx9131dvvxj'. Check the SRAM memory map in the TRM (https://www.nxp.com/docs/en/reference-manual/IMX91RM.pdf) p. 30, 39
+   ┌─ cfg0114/Consortium.toml:25:17
+   │
+25 │ config.memory = { base = 0x20484000, length = 0x4000 }
+   │                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[CFG0201]: doorbell 'mu1' is not available: chip 'mimx9131dvvxj' has no doorbells
+   ┌─ cfg0114/Consortium.toml:19:17
+   │
+19 │ doorbell      = "mu1"
+   │                 ^^^^^
+
+error[CFG0302]: [dbg.cm33] names core 'cm33', which is not a coprocessor on chip 'mimx9131dvvxj'
+   ┌─ cfg0114/Consortium.toml:10:1
+   │
+10 │ [dbg.cm33]
+   │ ^^^^^^^^^^
+
+error[CFG0601]: [remoteproc.cm33] has no loader contract for chip 'mimx9131dvvxj'
+   ┌─ cfg0114/Consortium.toml:14:1
+   │
+14 │ [remoteproc.cm33]
+   │ ^^^^^^^^^^^^^^^^^
+
+error[CFG0101]: peripheral 'lpi2c3' is owned by 'cm33', which is not a core on chip 'mimx9131dvvxj'
+   ┌─ cfg0114/Consortium.toml:34:9
+   │
+34 │ owner = "cm33"
+   │         ^^^^^^
+
+error[CFG0101]: peripheral 'GPIO_IO02' is owned by 'cm33', which is not a core on chip 'mimx9131dvvxj'
+   ┌─ cfg0114/Consortium.toml:41:39
+   │
+41 │ GPIO_IO02 = { mode = "input", owner = "cm33" }
+   │                                       ^^^^^^

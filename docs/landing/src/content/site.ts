@@ -350,7 +350,18 @@ export const site: Site = {
           status: 'Host tests only',
           tested: false,
         },
-        { name: 'i.MX 937', firmwareCore: 'Cortex-M7', status: 'Planned for v0.12', tested: false },
+        {
+          name: 'i.MX 91',
+          firmwareCore: 'No firmware core',
+          status: 'Linux side only, host tests',
+          tested: false,
+        },
+        {
+          name: 'i.MX 937',
+          firmwareCore: 'Cortex-M7',
+          status: 'Started, no firmware yet',
+          tested: false,
+        },
         {
           name: 'i.MX 93W, i.MX 94',
           firmwareCore: 'Cortex-M33, Cortex-M7',

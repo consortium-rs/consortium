@@ -22,6 +22,7 @@ mkdir -p ./data/imx95_cm7
 mkdir -p ./data/imx93_cm33
 mkdir -p ./data/imx95_cm33
 mkdir -p ./data/imx952_cm7
+mkdir -p ./data/imx937_cm7
 
 cp ./submodules/mcux-devices-imx/i.MX95/**/*cm7*.h ./data/imx95_cm7/
 cp ./submodules/mcux-devices-imx/i.MX93/**/*cm33*.h ./data/imx93_cm33/
@@ -32,6 +33,13 @@ cp ./submodules/mcux-devices-imx/i.MX93/periph/*.h ./data/imx93_cm33/
 # segment, and every segment's CM7 header is identical to it.
 cp ./submodules/mcux-devices-imx/i.MX952/MIMX9529/*cm7*.h ./data/imx952_cm7/
 cp ./submodules/mcux-devices-imx/i.MX952/periph/*.h ./data/imx952_cm7/
+# i.MX 937 is a third die. Its MIMX9371/9373/9375 CM7 headers are identical.
+cp ./submodules/mcux-devices-imx/i.MX937/MIMX9375/*cm7*.h ./data/imx937_cm7/
+cp ./submodules/mcux-devices-imx/i.MX937/periph/*.h ./data/imx937_cm7/
+# i.MX 91 has no real-time core, so no chip dump or PAC. `gen_soc.py` reads the
+# chip-wide peripheral list from its device header.
+mkdir -p ./data/imx91
+cp ./submodules/mcux-devices-imx/i.MX91/MIMX9131/MIMX9131_COMMON.h ./data/imx91/
 
 mkdir -p ./data/stm32mp25_cm33
 mkdir -p ./data/stm32mp25_cm0p
@@ -65,15 +73,20 @@ for family in stm32mp21 stm32mp23 stm32mp25; do
     cp "$CUBE_HAL/stm32mp2xx_hal_dma.h" "./data/signal/$family/"
 done
 
-mkdir -p ./data/signal/mimx93 ./data/signal/mimx95 ./data/signal/mimx952
+mkdir -p ./data/signal/mimx91 ./data/signal/mimx93 ./data/signal/mimx937 \
+    ./data/signal/mimx95 ./data/signal/mimx952
+cp "$MCUX"/i.MX91/MIMX9131/drivers/fsl_iomuxc.h ./data/signal/mimx91/
+cp "$MCUX"/i.MX91/periph/PERI_DMA.h "$MCUX"/i.MX91/periph/PERI_DMA4.h ./data/signal/mimx91/
 cp "$MCUX"/i.MX93/MIMX9352/drivers/fsl_iomuxc.h ./data/signal/mimx93/
 cp "$MCUX"/i.MX93/periph/PERI_DMA.h "$MCUX"/i.MX93/periph/PERI_DMA4.h ./data/signal/mimx93/
 cp "$MCUX"/i.MX95/MIMX9596/drivers/fsl_iomuxc.h ./data/signal/mimx95/
 cp "$MCUX"/i.MX95/MIMX9596/drivers/fsl_edma_soc.h ./data/signal/mimx95/
 cp "$MCUX"/i.MX952/MIMX9529/drivers/fsl_iomuxc.h ./data/signal/mimx952/
 cp "$MCUX"/i.MX952/MIMX9529/drivers/fsl_edma_soc.h ./data/signal/mimx952/
+cp "$MCUX"/i.MX937/MIMX9375/drivers/fsl_iomuxc.h ./data/signal/mimx937/
+cp "$MCUX"/i.MX937/MIMX9375/drivers/fsl_edma_soc.h ./data/signal/mimx937/
 # Every variant's `CPU_<part>` macros, for the part numbers of each package.
-for family in 93 95 952; do
+for family in 91 93 937 95 952; do
     mkdir -p "./data/signal/mimx$family/devices"
     for device in "$MCUX/i.MX$family"/MIMX*/; do
         cp "$device/fsl_device_registers.h" \
@@ -82,10 +95,13 @@ for family in 93 95 952; do
 done
 
 # Clock-gate sources for `annotate_chips.py`: MCUX's LPCG table on i.MX 93, and
-# the System Manager's clock roots on i.MX 95/952. STM32MP2 reads each die's
+# the System Manager's clock roots on i.MX 937/95/952. STM32MP2 reads each die's
 # RCC from the CMSIS header staged above.
-mkdir -p ./data/clock/mimx93 ./data/clock/mimx95 ./data/clock/mimx952
+mkdir -p ./data/clock/mimx93 ./data/clock/mimx937 \
+    ./data/clock/mimx95 ./data/clock/mimx952
 cp "$MCUX"/i.MX93/MIMX9352/drivers/fsl_clock.h ./data/clock/mimx93/
+cp ./submodules/imx-sm/devices/MIMX937/drivers/fsl_clock.h ./data/clock/mimx937/
+cp ./submodules/imx-sm/devices/MIMX937/drivers/fsl_clock.c ./data/clock/mimx937/
 cp ./submodules/imx-sm/devices/MIMX95/drivers/fsl_clock.h ./data/clock/mimx95/
 cp ./submodules/imx-sm/devices/MIMX95/drivers/fsl_clock.c ./data/clock/mimx95/
 cp ./submodules/imx-sm/devices/MIMX952/drivers/fsl_clock.h ./data/clock/mimx952/

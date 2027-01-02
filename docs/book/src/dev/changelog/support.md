@@ -1,5 +1,13 @@
 # Support Changelog (`SUP`)
 
+## Jan 2, 2027
+
+- **SUP-C3.2.1.** _Started, best effort._ `consortium-pac-imx9` has a `mimx937` feature
+  with its own interrupt table and its own layouts for CCM, eDMA5 and IOMUXC. Everything
+  comes from MCUX headers, because NXP has published no reference manual. The PAC compiles
+  for Cortex-M7 and has never run. IRQSTEER's numbering base is taken from i.MX 95 and 952.
+  [Full list of inferred values](toolchain.md#tch-i21-imx-937).
+
 ## SUP-0
 
 Changes since 2026-10-05. Re-verified on 2026-11-30. Since `SUP-0`, the HAL drivers themselves have barely

@@ -68,10 +68,10 @@ fn loads_stm32mp23_database_yaml() {
         database.peripheral.doorbells[0].parties[0].memory,
         0x0624_0000
     );
-    assert_eq!(database.peripheral.doorbells[0].page, 1306);
-    assert_eq!(database.peripheral.doorbells[0].party_page, 1306);
+    assert_eq!(database.peripheral.doorbells[0].page, Some(1306));
+    assert_eq!(database.peripheral.doorbells[0].party_page, Some(1306));
     assert_eq!(database.peripheral.doorbells[0].channels, 16);
-    assert_eq!(database.peripheral.doorbells[0].channel_page, 1306);
+    assert_eq!(database.peripheral.doorbells[0].channel_page, Some(1306));
 }
 
 #[test]

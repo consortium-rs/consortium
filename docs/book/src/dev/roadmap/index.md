@@ -20,10 +20,13 @@ Support. The track that needs a kernel change owns its verification.
 
 What we cover for a chip depends on whether it has a real-time core:
 
-| Scope           | Tracks                | Covers                                                                                                     | Chips                                                        |
-| --------------- | --------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| Full support    | Toolchain and Support | Chip data, generated Linux and boot configuration, EDA checks, and the PAC, HAL and firmware for its cores | STM32MP2, i.MX 93, 95 and 952. Planned: i.MX 937, 93W and 94 |
-| Partial support | Toolchain only        | Chip data, generated Linux configuration and EDA checks                                                    | Planned: i.MX 91                                             |
+| Scope           | Tracks                | Covers                                                                                                     | Chips                                                   |
+| --------------- | --------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| Full support    | Toolchain and Support | Chip data, generated Linux and boot configuration, EDA checks, and the PAC, HAL and firmware for its cores | STM32MP2, i.MX 93, 95 and 952. Planned: i.MX 93W and 94 |
+| Partial support | Toolchain only        | Chip data, generated Linux configuration and EDA checks                                                    | Planned: i.MX 91                                        |
+| Started         | Toolchain and Support | Best-effort data and a PAC, from vendor source code only. Some values are inferred and none has run        | i.MX 937, until NXP publishes its data sheet and manual |
+
+The Started scope is below partial support and is not the Started [level](support.md#support-levels), which needs a board run.
 
 The scope says what we cover, not how well it is tested. For that, a chip with full support also has a [level](support.md#support-levels): Prepared, Started or Qualified.
 

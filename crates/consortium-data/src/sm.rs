@@ -14,7 +14,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-//! The i.MX 95/952 System Manager's resource names, embedded from
+//! The i.MX 937/95/952 System Manager's resource names, embedded from
 //! `database/platform/<family>-sm.json`.
 //!
 //! A System Manager configuration (`imx-sm` `configs/*.cfg`) grants each logical
@@ -41,6 +41,10 @@ const FAMILIES: &[Embedded] = &[
     Embedded {
         family: "mimx952",
         json: include_str!("../database/platform/mimx952-sm.json"),
+    },
+    Embedded {
+        family: "mimx937",
+        json: include_str!("../database/platform/mimx937-sm.json"),
     },
     Embedded {
         family: "mimx95",

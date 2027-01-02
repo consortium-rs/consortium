@@ -48,6 +48,10 @@ mimx93 = ["cortex-m-rt?/set-sp", "cortex-m-rt?/set-vtor"]
 mimx95 = ["cortex-m-rt?/set-sp", "cortex-m-rt?/set-vtor"]
 # i.MX 952: its own die and memory map (not an i.MX 95 variant).
 mimx952 = []
+# i.MX 937: a third die. Best effort: NXP has published no reference manual or
+# data sheet, so this comes from NXP's MCUX headers alone, and nothing has run on
+# silicon.
+mimx937 = []
 rt      = ["cortex-m-rt/device", "dep:cortex-m-rt"]
 default = ["mimx95"]
 

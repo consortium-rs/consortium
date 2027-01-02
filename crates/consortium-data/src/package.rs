@@ -167,6 +167,8 @@ pub fn ball_map(chip: &str) -> Result<Option<BallMap>, serde_json::Error> {
     }
     let chip = crate::family::normalize(chip);
     maps!(
+        "MIMX91xxxVV",
+        "MIMX91xxxVX",
         "MIMX937xxxVT",
         "MIMX937xxxVZ",
         "MIMX93xxxVT",

@@ -1,0 +1,30 @@
+name: MIMX91
+# IMX91RM Rev. 5 (February 18, 2026) and IMX91CEC Rev. 5 (March 16, 2026).
+trm: https://www.nxp.com/docs/en/reference-manual/IMX91RM.pdf
+ap: ca55
+interrupt_parent: gic
+# One Cortex-A55 and no real-time core, so no remoteproc, no doorbells and nothing
+# to share memory with.
+cp: []
+memory:
+  trm_page: [30, 39]
+  aliases:
+    - offset: 0x20000000
+      secure: false
+    - offset: 0x30000000
+      secure: true
+  regions:
+    # The boot ROM keeps the first 96 KiB while it runs and loads the first image
+    # above them (p. 255). What TF-A keeps afterwards is not recorded here.
+    - name: OCRAM
+      type: sram
+      base: 0x00480000
+      length: 0x00060000
+      visible: [ap]
+peripheral:
+  aliases:
+    - address: 0x50000000
+      secure: true
+    - address: 0x40000000
+      secure: false
+  doorbells: []

@@ -9,7 +9,10 @@ use super::HardwareDoorbellParty;
 #[serde(deny_unknown_fields)]
 pub struct HardwareDoorbellPeripheral {
     pub name: String,
-    pub page: u32,
+    /// Manual page documenting the block. This and the other pages are absent
+    /// when the chip's manual is unpublished or unread.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page: Option<u32>,
     pub r#type: HardwareDoorbellPeripheralType,
     /// Length of the whole register block, spanning every per-side window.
     ///
@@ -17,9 +20,11 @@ pub struct HardwareDoorbellPeripheral {
     /// [`HardwareDoorbellParty::memory`].
     pub length: u32,
     pub parties: Vec<HardwareDoorbellParty>,
-    pub party_page: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub party_page: Option<u32>,
     pub channels: u32,
-    pub channel_page: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub channel_page: Option<u32>,
     /// Optional device-tree clock this doorbell's register block needs kept
     /// enabled from the Linux side, emitted as `clocks = <&provider id>` on the
     /// generic-uio node. STM32MP2 IPCC/HSEM reference the SCMI clock domain.

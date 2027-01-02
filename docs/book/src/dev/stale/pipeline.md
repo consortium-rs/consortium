@@ -1196,6 +1196,7 @@ pub struct Diagnostic {
 | `CFG0111` | An enabled BSP pinctrl consumer already claims the pad.                                       |
 | `CFG0112` | A GPIO, bus device, or channel name is invalid or duplicated in its scope.                    |
 | `CFG0113` | Suspend support is unavailable for manifest-managed AP pins.                                  |
+| `CFG0114` | `[endpoints]` names a core the chip does not expose.                                          |
 | `CFG0201` | The named doorbell is unavailable on the chip.                                                |
 | `CFG0202` | An IPC party names a core the chip does not expose.                                           |
 | `CFG0203` | The selected doorbell does not serve the named party.                                         |

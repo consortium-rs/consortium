@@ -15,7 +15,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""The i.MX 95/952 System Manager's resource names, joined to the CM7 chip dumps.
+"""The i.MX 937/95/952 System Manager's resource names, joined to the CM7 chip dumps.
 
 A System Manager configuration (`imx-sm` `configs/*.cfg`) grants a logical
 machine its resources by name (`LPUART3`, `CAN_FD1`, `MU7_B`, `EDMA2_CH2_3`,
@@ -49,10 +49,10 @@ SM = REPO / "submodules" / "imx-sm"
 DATABASE = REPO / "crates" / "consortium-data" / "database"
 
 #: Chip family -> imx-sm device directory.
-FAMILIES = {"mimx95": "MIMX95", "mimx952": "MIMX952"}
+FAMILIES = {"mimx937": "MIMX937", "mimx95": "MIMX95", "mimx952": "MIMX952"}
 
 #: Dump peripherals whose resource name differs and that a memory needs as an
-#: anchor: on i.MX 952 no resource of the wake-up MBC's second memory (`W1`) is
+#: anchor: on i.MX 937 and 952 no resource of the wake-up MBC's second memory (`W1`) is
 #: named like a dump peripheral. NXP's eDMA5 instance n is the System Manager's
 #: `EDMA<n>`; its management page is the controller's base and its `_MP` slot.
 SEEDS = {"EDMA5_2": "EDMA2_MP", "EDMA5_3": "EDMA3_MP"}
@@ -106,6 +106,7 @@ def ele_anchors(device: str) -> dict[str, int]:
     root = SM / "devices" / device
     headers = {
         "MIMX95": ("MIMX95_FSB.h", "MIMX95_MU.h"),
+        "MIMX937": ("periph/PERI_FSB.h", "fsl_device_registers.h"),
         "MIMX952": ("periph/PERI_FSB.h", "fsl_device_registers.h"),
     }
     anchors = {}

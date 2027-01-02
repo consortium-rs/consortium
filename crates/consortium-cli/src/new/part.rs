@@ -303,7 +303,7 @@ mod tests {
     fn a_shorter_name_asks_for_the_family() {
         assert_eq!(picks("").len(), Family::ALL.len());
         assert_eq!(picks("stm32"), ["stm32mp21", "stm32mp23", "stm32mp25"]);
-        assert_eq!(picks("i.MX"), ["mimx93", "mimx95", "mimx952"]);
+        assert_eq!(picks("i.MX"), ["mimx91", "mimx93", "mimx95", "mimx952"]);
     }
 
     #[test]

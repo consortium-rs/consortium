@@ -66,12 +66,14 @@ DMA_IMPL = re.compile(
     r"dma_trait_impl!\((?P<trait>\w+::\w+), (?P<peri>\w+)(?: ?\[(?P<marker>[\w:]+)\])?, "
     r"(?P<controller>\w+)(?:, (?P<channel>\w+))?, (?P<request>\d+)\);"
 )
-# PAC crate -> the die whose blocks get IR of their own where their layout
+# PAC crate -> the dies whose blocks get IR of their own where their layout
 # differs, mounted under the shared module name behind the same-named feature.
-PER_DIE_SUFFIX = {
-    "consortium-pac-imx9": "mimx952",
-    "consortium-pac-stm32mp2": "stm32mp21",
+PER_DIE_SUFFIXES = {
+    "consortium-pac-imx9": ("mimx937", "mimx952"),
+    "consortium-pac-stm32mp2": ("stm32mp21",),
 }
+# Die -> the die whose module it mounts for a block it has no IR of its own for.
+PER_DIE_FALLBACK = {"mimx937": "mimx952"}
 #: One generated `impl_<driver>!` invocation: singleton name and line list.
 IMPL_LINES = re.compile(
     r"(?P<macro>crate::\w+::impl_\w+)!\((?P<name>\w+), [^{]*\{(?P<lines>[^}]*)\}\);"
@@ -407,7 +409,12 @@ IMX93_LPCG_LINUX = {
 #: Clock record kind per chip-dump family prefix.
 #: STM32MP2 blocks that filter by CID themselves, per pin or per channel.
 RIF_AWARE = {"gpio", "dma_channel"}
-CLOCK_KINDS = {"stm32mp2": "rcc", "mimx93": "lpcg", "mimx95": "scmi"}
+CLOCK_KINDS = {
+    "stm32mp2": "rcc",
+    "mimx937": "scmi",
+    "mimx93": "lpcg",
+    "mimx95": "scmi",
+}
 
 
 def driven_kinds(stem: str) -> set[str]:
@@ -445,7 +452,7 @@ def check_annotations(stem: str, data: dict) -> list[str]:
     for periph in data["peripherals"]:
         clock = periph.get("clock")
         if clock is None:
-            # SM-owned i.MX 95/952 instances on a bus root have no clock of
+            # SM-owned i.MX 937/95/952 instances on a bus root have no clock of
             # their own to request.
             if reaches and kind != "scmi" and periph["block"].split("/")[0] in driven:
                 issues.append(f"  {periph['name']}: driven but has no clock gate")
@@ -753,6 +760,34 @@ def check_dma_impls(source: str, rows: list[dict]) -> tuple[int, list[str]]:
     return len(impls), issues
 
 
+def test_soc_lists():
+    """Each chip-wide list is its cores' dumps merged, and every family has one."""
+    import gen_soc
+
+    passed = failed = 0
+    dumps = gen_soc.core_dumps()
+    for family in sorted(dumps.keys() | gen_soc.HEADERS.keys()):
+        path = OUTPUT_DIR / "soc" / f"{family}.json"
+        issues = []
+        try:
+            soc = json.loads(path.read_text())
+        except (OSError, json.JSONDecodeError) as error:
+            issues.append(str(error))
+        else:
+            if family in dumps and soc != gen_soc.merge(family, dumps[family]):
+                issues.append("differs from the chip dumps; run gen_soc.py")
+            for peripheral in soc["peripherals"]:
+                if int(peripheral["base_address"], 16) == 0:
+                    issues.append(f"{peripheral['name']} has no address")
+        if issues:
+            print(f"❌ soc/{family}.json: " + "; ".join(issues))
+            failed += 1
+        else:
+            print(f"✓ soc/{family}.json ({len(soc['peripherals'])} peripherals)")
+            passed += 1
+    return passed, failed
+
+
 def test_dma_impls():
     """Test the generated typed DMA request impls in both chip HALs."""
     print("\n" + "=" * 70)
@@ -930,33 +965,49 @@ def test_per_die_modules():
 
     passed = failed = 0
     for (crate, module), source in sorted(BLOCKS.items()):
-        suffix = PER_DIE_SUFFIX[crate]
-        if module.endswith(f"_{suffix}"):
+        suffixes = PER_DIE_SUFFIXES[crate]
+        if module.endswith(tuple(f"_{suffix}" for suffix in suffixes)):
             continue
         stem = Path(source).name.rsplit("_", 1)[0]
-        die_ir = Path(source).parent / f"{stem}_{suffix}.yaml"
-        if not (OUTPUT_DIR / "peri" / die_ir).exists():
-            continue
-        issues = []
-        die_module = f"{module}_{suffix}"
-        if BLOCKS.get((crate, die_module)) != str(die_ir):
-            issues.append(
-                f"gen_blocks.BLOCKS lacks ({crate!r}, {die_module!r}): {die_ir}"
-            )
+        own = {
+            suffix: str(Path(source).parent / f"{stem}_{suffix}.yaml")
+            for suffix in suffixes
+            if (
+                OUTPUT_DIR / "peri" / Path(source).parent / f"{stem}_{suffix}.yaml"
+            ).exists()
+        }
         mod_rs = (
             REPO / "crates" / crate / "src" / "peripherals" / "mod.rs"
         ).read_text()
-        mount = f'#[cfg(feature = "{suffix}")]\n#[path = "{die_module}.rs"]\npub mod {module};'
-        if mount not in mod_rs:
-            issues.append(
-                f"peripherals/mod.rs does not mount {die_module}.rs as {module}"
-            )
-        if issues:
-            print(f"❌ {crate}::{module}: " + "; ".join(issues))
-            failed += 1
-        else:
-            print(f"✓ {crate}::{module} has its {suffix} layout")
-            passed += 1
+        for suffix, die_ir in own.items():
+            issues = []
+            die_module = f"{module}_{suffix}"
+            if BLOCKS.get((crate, die_module)) != die_ir:
+                issues.append(
+                    f"gen_blocks.BLOCKS lacks ({crate!r}, {die_module!r}): {die_ir}"
+                )
+            # Dies that fall back to this one share its mount.
+            features = [
+                die
+                for die in suffixes
+                if die == suffix
+                or (die not in own and PER_DIE_FALLBACK.get(die) == suffix)
+            ]
+            cfg = ", ".join(f'feature = "{die}"' for die in features)
+            if len(features) > 1:
+                cfg = f"any({cfg})"
+            mount = f'#[cfg({cfg})]\n#[path = "{die_module}.rs"]\npub mod {module};'
+            if mount not in mod_rs:
+                issues.append(
+                    f"peripherals/mod.rs does not mount {die_module}.rs as {module}"
+                    f" for {cfg}"
+                )
+            if issues:
+                print(f"❌ {crate}::{module}: " + "; ".join(issues))
+                failed += 1
+            else:
+                print(f"✓ {crate}::{module} has its {suffix} layout")
+                passed += 1
     return passed, failed
 
 
@@ -1102,7 +1153,7 @@ def test_clock_topology():
         nodes = chip.get("clock_nodes", [])
         roots = [entry.get("clock_root") for entry in chip["peripherals"]]
         gates = [entry.get("clock") for entry in chip["peripherals"]]
-        if path.stem.startswith(("mimx95_", "mimx952_")):
+        if path.stem.startswith(("mimx937_", "mimx95_", "mimx952_")):
             annotate_clocks(chip, path.stem)
         clock_topology(chip, path.stem, catalog)
         if path.stem.startswith("stm32mp") and any(
@@ -1231,7 +1282,7 @@ def test_scmi_provenance():
         return 0, 1
 
     passed = failed = 0
-    for chip in ("mimx95", "mimx952"):
+    for chip in ("mimx937", "mimx95", "mimx952"):
         database = yaml.safe_load((OUTPUT_DIR / "memory" / f"{chip}.yaml").read_text())
         (agent,) = database["platform"]["scmi"]
         (ddr,) = [r for r in database["memory"]["regions"] if r["name"] == "DDR"]
@@ -1266,7 +1317,7 @@ def test_scmi_provenance():
 
 
 #: Resources NXP's rpmsg configurations give the M7 that no CM7 singleton is:
-#: the CPU, its fault reactions, the V2X mailboxes, and (i.MX 952) the
+#: the CPU, its fault reactions, the V2X mailboxes, and (i.MX 937/952) the
 #: M7's address translation unit.
 SM_NOT_SINGLETONS = re.compile(r"^(M7P|ATU_M7|V2X_\w+|FAULT_\w+)$")
 
@@ -1313,7 +1364,7 @@ def test_sm_names():
             for dma in committed["dma"].values():
                 reachable |= {name for name in dma["channels"] if name}
                 reachable |= {dma["mp"]} if dma["mp"] else set()
-            board = "mx95frdmrpmsg" if family == "mimx95" else "mx952frdmrpmsg"
+            board = f"{family.removeprefix('mi')}frdmrpmsg"
             text = (
                 REPO / "submodules/imx-sm/configs/other" / f"{board}.cfg"
             ).read_text()
@@ -1383,6 +1434,7 @@ def main():
 
     yaml_passed, yaml_failed = test_register_yamls()
     json_passed, json_failed = test_chip_jsons()
+    soc_passed, soc_failed = test_soc_lists()
     signal_passed, signal_failed = test_signal_dbs()
     dma_passed, dma_failed = test_dma_impls()
     pin_passed, pin_failed = test_pin_impls()
@@ -1396,6 +1448,7 @@ def main():
     total_passed = (
         yaml_passed
         + json_passed
+        + soc_passed
         + signal_passed
         + dma_passed
         + pin_passed
@@ -1409,6 +1462,7 @@ def main():
     total_failed = (
         yaml_failed
         + json_failed
+        + soc_failed
         + signal_failed
         + dma_failed
         + pin_failed
@@ -1425,6 +1479,7 @@ def main():
     print("=" * 70)
     print(f"Register YAMLs: {yaml_passed} passed, {yaml_failed} failed")
     print(f"Chip JSONs:    {json_passed} passed, {json_failed} failed")
+    print(f"SoC lists:     {soc_passed} passed, {soc_failed} failed")
     print(f"Signal DBs:    {signal_passed} passed, {signal_failed} failed")
     print(f"DMA impls:     {dma_passed} passed, {dma_failed} failed")
     print(f"Pin impls:     {pin_passed} passed, {pin_failed} failed")

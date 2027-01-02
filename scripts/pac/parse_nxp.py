@@ -44,6 +44,7 @@ FAMILY_REPRESENTATIVES = {
     "imx93_cm33": ("MIMX9352_cm33", "MIMX9352_cm33_COMMON.h"),
     "imx95_cm7": ("MIMX9596_cm7", "MIMX9596_cm7_COMMON.h"),
     "imx952_cm7": ("MIMX9529_cm7", "MIMX9529_cm7_COMMON.h"),
+    "imx937_cm7": ("MIMX9375_cm7", "MIMX9375_cm7_COMMON.h"),
 }
 
 IMX9_PERI_OUTPUT_DIR = OUTPUT_DIR / "peri" / "imx9"
@@ -53,6 +54,7 @@ IMX9_FAMILY_SUFFIXES = {
     "imx93": "mimx93",
     "imx95": "mimx95",
     "imx952": "mimx952",
+    "imx937": "mimx937",
 }
 
 
@@ -168,7 +170,7 @@ def consolidate_numbered_imx9_peripherals() -> None:
     """Collapse repeated numbered i.MX9 blocks into _n templates when shaped alike."""
     groups: dict[tuple[str, str], list[Path]] = {}
     for path in sorted(IMX9_PERI_OUTPUT_DIR.glob("*.yaml")):
-        match = re.match(r"(.+)_(v1|mimx93|mimx95|mimx952)\.yaml$", path.name)
+        match = re.match(r"(.+)_(v1|mimx93|mimx937|mimx95|mimx952)\.yaml$", path.name)
         if not match:
             continue
 
@@ -784,12 +786,13 @@ class NXPCommonParser:
             value = int(entry_match.group(2))
             description = entry_match.group(3) or ""
 
-            # The 95/952 CM7 headers name these slots Reserved, but their
+            # The 937/95/952 CM7 headers name these slots Reserved, but their
             # descriptions identify the ELE Side A lines (IMX95RM, IRQ 21-26).
             ele = re.match(r"AONMIX Sentinel MU([0-5]) SideA ", description)
             if ele and self.common_header_path.name in (
                 "MIMX9596_cm7_COMMON.h",
                 "MIMX9529_cm7_COMMON.h",
+                "MIMX9375_cm7_COMMON.h",
             ):
                 if value != 21 + int(ele[1]):
                     raise ValueError(f"unexpected ELE MU{ele[1]} interrupt {value}")

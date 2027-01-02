@@ -71,6 +71,14 @@ const DATABASES: &[Embedded] = &[
         yaml: include_str!("../../database/memory/mimx95.yaml"),
     },
     Embedded {
+        prefix: "mimx937",
+        yaml: include_str!("../../database/memory/mimx937.yaml"),
+    },
+    Embedded {
+        prefix: "mimx91",
+        yaml: include_str!("../../database/memory/mimx91.yaml"),
+    },
+    Embedded {
         prefix: "mimx93",
         yaml: include_str!("../../database/memory/mimx93.yaml"),
     },
@@ -199,7 +207,8 @@ mod tests {
 
         for entry in DATABASES {
             let database = load(entry.prefix).unwrap();
-            let expected_count = usize::from(matches!(entry.prefix, "mimx95" | "mimx952"));
+            let expected_count =
+                usize::from(matches!(entry.prefix, "mimx937" | "mimx95" | "mimx952"));
             assert_eq!(
                 database.platform.scmi.len(),
                 expected_count,
@@ -276,13 +285,17 @@ mod tests {
         assert_eq!(load("mimx95294avzxn").unwrap().name, "MIMX952");
         assert_eq!(load("imx952").unwrap().name, "MIMX952");
         assert_eq!(load("imx93").unwrap().name, "MIMX93");
+        assert_eq!(load("mimx9375xxvtx").unwrap().name, "MIMX937");
+        assert_eq!(load("imx937").unwrap().name, "MIMX937");
+        assert_eq!(load("mimx9131dvvxj").unwrap().name, "MIMX91");
+        assert!(load("imx91").unwrap().cp.is_empty());
     }
 
-    /// i.MX 937 is a separate die whose part numbers merely start with
-    /// `mimx93`; resolving it to that family would hand it the wrong memory map.
+    /// i.MX 943 is a separate die with no bundled data, and no i.MX 937 or 91
+    /// part has these digits. A neighbouring family's map would be wrong.
     #[test]
     fn rejects_other_dies_sharing_an_imx_prefix() {
-        for chip in ["mimx9375", "mimx9371xxvtx", "imx937"] {
+        for chip in ["mimx9438", "mimx9374", "mimx9141", "imx94"] {
             assert!(
                 matches!(load(chip), Err(DataError::UnknownChip(_))),
                 "{chip} should not resolve"

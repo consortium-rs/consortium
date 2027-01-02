@@ -22,8 +22,8 @@ reproduced below:
     Copyright 2016-2026 NXP
     https://github.com/nxp-mcuxpresso/mcux-devices-imx
 
-  * imx-sm, devices/MIMX95*/configtool/*.cfg, devices/MIMX95*/sm/dev_sm_pin.h
-    and configs/*.cfg (System Manager resource, pin and memory names)
+  * imx-sm, devices/MIMX95* and devices/MIMX937: configtool/*.cfg and
+    sm/dev_sm_pin.h, and configs/*.cfg (System Manager resource, pin and memory names)
     Copyright 2023-2026 NXP
     https://github.com/nxp-imx/imx-sm
 

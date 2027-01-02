@@ -1,0 +1,18 @@
+# i.MX 91: one Cortex-A55 and no real-time core. Linux owns everything, so nothing
+# is generated for a controller core.
+[profile]
+chip        = "mimx9131dvvxj"
+shared      = "./shared"
+deploy_root = "/opt/consortium"
+
+[endpoints]
+linux = "./app"
+
+[peripheral.lpi2c3]
+owner     = "ap"
+frequency = 400000
+pin.scl   = "GPIO_IO29"
+pin.sda   = "GPIO_IO28"
+
+[gpio]
+GPIO_IO02 = { owner = "ap", use.key = { code = "KEY_ENTER" } }

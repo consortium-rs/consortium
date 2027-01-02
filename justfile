@@ -405,6 +405,8 @@ check-ipc-m7:
     cargo check -p consortium-core --target {{ m7_target }} --features mimx952
     cargo check -p consortium-runtime-mcu --target {{ m7_target }} --no-default-features --features ipc-shm,mimx952
     cargo check -p consortium-hal-imx9 --target {{ m7_target }} --no-default-features --features mimx952,rt
+    # i.MX 937: the PAC alone. The HAL has no `mimx937` feature yet (SUP-C3.2.2).
+    cargo check -p consortium-pac-imx9 --target {{ m7_target }} --no-default-features --features mimx937
 
 build-ipc-m7:
     cargo build -p consortium-core --release --target {{ m7_target }}
@@ -844,12 +846,13 @@ pac-unpatch:
     done
 
 # Every file the PAC pipeline owns; `pac-regen` rewrites exactly these.
-pac_outputs := "crates/consortium-data/database/chip crates/consortium-data/database/peri crates/consortium-data/database/signal crates/consortium-data/database/platform crates/consortium-pac-stm32mp2/src/interrupts crates/consortium-pac-stm32mp2/src/peripherals crates/consortium-pac-imx9/src/interrupts crates/consortium-pac-imx9/src/peripherals crates/consortium-hal-stm32mp2/src/peripherals crates/consortium-hal-imx9/src/peripherals"
+pac_outputs := "crates/consortium-data/database/chip crates/consortium-data/database/peri crates/consortium-data/database/signal crates/consortium-data/database/platform crates/consortium-data/database/soc crates/consortium-pac-stm32mp2/src/interrupts crates/consortium-pac-stm32mp2/src/peripherals crates/consortium-pac-imx9/src/interrupts crates/consortium-pac-imx9/src/peripherals crates/consortium-hal-stm32mp2/src/peripherals crates/consortium-hal-imx9/src/peripherals"
 
 # Stages, in order: vendor-header patches (scripts/pac/patches/<submodule>/),
 # header staging, IR parsing, IR corrections (scripts/pac/patches/ir/),
-# interrupt-line and clock-gate annotation of the chip dumps, the
-# pin-mux/DMA signal databases (matched against the corrected chip dumps), interrupt
+# interrupt-line and clock-gate annotation of the chip dumps, the chip-wide
+# peripheral list, the
+# pin-mux/DMA signal databases (matched against that list), interrupt
 # tables, HAL singletons, chiptool blocks, then corrections to the generated Rust
 # (scripts/pac/patches/generated/). Each patch carries a header saying why.
 #
@@ -864,7 +867,8 @@ pac-regen:
     # The IR is rewritten from scratch so a peripheral dropped upstream does not
     # linger as a stale file.
     rm -rf crates/consortium-data/database/peri crates/consortium-data/database/chip \
-        crates/consortium-data/database/signal crates/consortium-data/database/platform
+        crates/consortium-data/database/signal crates/consortium-data/database/platform \
+        crates/consortium-data/database/soc
     py="uv run --with pyyaml python"
     $py scripts/pac/parse_stm32.py > /dev/null
     $py scripts/pac/parse_nxp.py --all > /dev/null
@@ -873,11 +877,13 @@ pac-regen:
     done
     # Per-peripheral interrupt lines and clock gates, on the corrected dumps.
     $py scripts/pac/annotate_chips.py
+    # The chip-wide peripheral list, merged from the per-core dumps.
+    $py scripts/pac/gen_soc.py > /dev/null
     $py scripts/pac/parse_signals_stm32.py --all > /dev/null
     $py scripts/pac/parse_signals_nxp.py --all > /dev/null
     $py scripts/pac/gen_interrupts.py
     $py scripts/pac/gen_peripherals.py
-    # i.MX 95/952 System Manager resource names, joined to the corrected dumps.
+    # i.MX 937/95/952 System Manager resource names, joined to the corrected dumps.
     $py scripts/pac/parse_sm_nxp.py > /dev/null
     $py scripts/pac/gen_blocks.py > /dev/null
     rustfmt --edition 2024 crates/consortium-pac-*/src/interrupts/*.rs \

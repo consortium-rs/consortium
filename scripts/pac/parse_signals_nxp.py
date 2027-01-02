@@ -23,8 +23,8 @@ Sources, staged per family under `data/signal/<family>/` by `prepare.sh`:
     `IOMUXC_PAD_<PAD>__<FUNCTION>` row is the five-tuple the IOMUXC needs:
     mux register, mux mode, input-select (daisy) register, daisy value, and
     pad-config register. A zero input register means the signal has no daisy.
-  * eDMA request-source enums: `PERI_DMA.h` / `PERI_DMA4.h` (i.MX 93, eDMA3 and
-    eDMA4) and `fsl_edma_soc.h` (i.MX 95, eDMA3 and eDMA5), whose members read
+  * eDMA request-source enums: `PERI_DMA.h` / `PERI_DMA4.h` (i.MX 91/93, eDMA3
+    and eDMA4) and `fsl_edma_soc.h` (i.MX 937/95/952, eDMA3 and eDMA5), whose members read
     `[k]Dma<n>RequestMux<Function> = <request>U`.
 
 Writes `crates/consortium-data/database/signal/<family>.json` through
@@ -61,7 +61,9 @@ from signal_db import (
 
 #: Family -> (MCUX device directory, DMA request headers).
 FAMILIES = {
+    "mimx91": ("i.MX91/MIMX9131", ("PERI_DMA.h", "PERI_DMA4.h")),
     "mimx93": ("i.MX93/MIMX9352", ("PERI_DMA.h", "PERI_DMA4.h")),
+    "mimx937": ("i.MX937/MIMX9375", ("fsl_edma_soc.h",)),
     "mimx95": ("i.MX95/MIMX9596", ("fsl_edma_soc.h",)),
     "mimx952": ("i.MX952/MIMX9529", ("fsl_edma_soc.h",)),
 }
@@ -76,8 +78,42 @@ CAMEL_BOUNDARY = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
 
 
 #: `CPU_MIMX9352CVVXM_cm33` -> `MIMX9352CVV`, the part up to its package
-#: letters. MCUX writes i.MX 952's temperature characters as `xx`.
-CPU_PART = re.compile(r"\bCPU_(MIMX\w{4}\w{1,2}?V[A-Z])\w*_c[am]\d+\b")
+#: letters. MCUX writes i.MX 937's and 952's temperature characters as `xx`, and
+#: gives the single-core i.MX 91 no core suffix.
+CPU_PART = re.compile(
+    r"\bCPU_(?:(MIMX\w{4}\w{1,2}?V[A-Z])\w*_c[am]\d+|(MIMX91\d\d[A-Z]V[A-Z])\w*)\b"
+)
+
+#: Pads the pin header defines that no package connects. i.MX 937's 19x19 map
+#: marks the eight balls that carry i.MX 952's `LD_*` pads as no-connect, and
+#: NXP's boundary-scan file for that package names them `NC_BGA_<ball>`. The
+#: 15x15 map has none of them.
+UNBONDED_PADS = {
+    "mimx937": {
+        "LD_GPIO0",
+        "LD_GPIO1",
+        "LD_HSYNC",
+        "LD_SPI_CS0",
+        "LD_SPI_DI",
+        "LD_SPI_DO",
+        "LD_SPI_SCK",
+        "LD_VSYNC",
+    }
+}
+
+#: Function prefixes of blocks the chip does not have. i.MX 91's pin and request
+#: headers keep i.MX 93's FlexIO rows; IMX91RM Rev. 5 never mentions FlexIO, and
+#: its mux registers (§20.3) and request table (pp. 89-93) have none of them.
+ABSENT_BLOCKS = {"mimx91": ("FLEXIO", "FLEX_IO")}
+
+#: Requests the reference manual marks Reserved though the header names them.
+#: IMX91RM Rev. 5, p. 93.
+RESERVED_REQUESTS = {"mimx91": {("DMA4", 92), ("DMA4", 93), ("DMA4", 94)}}
+
+#: Parts NXP documents but MCUX has no device directory for: the 800 MHz i.MX 91
+#: lines, from IMX91CEC Rev. 5, table 2. The nomenclature figure gives each line
+#: both temperature grades; only the commercial (`D`) parts are in the table.
+DOCUMENTED_PARTS = {"mimx91": {"MIMX9121DVV", "MIMX9101DVX"}}
 
 #: Parts in a package NXP publishes no ball map for. They resolve to no package.
 UNMAPPED_PARTS = {"MIMX95N6CVY"}
@@ -132,12 +168,13 @@ def parse_packages(
 ) -> tuple[list[dict], list[dict]]:
     """The family's packages with their parts, and each pad with its packages."""
     parts = {
-        part
+        match[1] or match[2]
         for path in devices
-        for part in CPU_PART.findall(path.read_text(encoding="latin-1"))
+        for match in CPU_PART.finditer(path.read_text(encoding="latin-1"))
     }
     if not parts:
         raise SystemExit(f"{family}: no CPU_<part> macros; run prepare.sh")
+    parts |= DOCUMENTED_PARTS.get(family, set())
     parts -= UNMAPPED_PARTS
 
     packages = []
@@ -175,7 +212,7 @@ def parse_packages(
 def dma_function(
     name: str, peripherals: set[str]
 ) -> tuple[str, str | None, str | None]:
-    """Split MCUX's CamelCase request name against the chip dump's peripherals.
+    """Split MCUX's CamelCase request name against the chip's peripherals.
 
     `LPUART1Tx` -> (`LPUART1_TX`, `LPUART1`, `TX`); `Sai1Rx` -> (`SAI1_RX`,
     `SAI1`, `RX`); `TPM1Request0Request2` -> (..., `TPM1`,
@@ -237,7 +274,23 @@ def parse_family(family: str) -> Path:
     if not iomuxc.exists():
         raise SystemExit(f"{iomuxc} missing; run prepare.sh")
     pads, signals = parse_pins(iomuxc, peripherals)
+    unbonded = UNBONDED_PADS.get(family, set())
+    if missing := unbonded - pads:
+        raise SystemExit(f"{family}: {iomuxc} has no unbonded pads {sorted(missing)}")
+    pads -= unbonded
+    signals = [signal for signal in signals if signal["pad"] not in unbonded]
     dma = parse_dma([src / h for h in dma_headers], peripherals)
+    absent = ABSENT_BLOCKS.get(family, ())
+    reserved = RESERVED_REQUESTS.get(family, set())
+    signals = [
+        signal for signal in signals if not signal["function"].startswith(absent)
+    ]
+    dma = [
+        row
+        for row in dma
+        if not row["function"].startswith(absent)
+        and (row["controller"], row["request"]) not in reserved
+    ]
     devices = sorted((src / "devices").glob("*.h"))
     packages, bonded = parse_packages(family, devices, pads)
     for pad in bonded:
