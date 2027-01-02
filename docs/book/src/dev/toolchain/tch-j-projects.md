@@ -12,7 +12,9 @@ When TCH-J is done:
 - **J3:** `csti flash` and `csti run` call the tool a program names;
 - **J4:** a link between two cores is declared once, and both ends get matching code;
 - **J5:** a project can hold several chips that Consortium supports, each with its own hardware description;
-- **J6:** a community chip pack can describe a microcontroller with several cores, so that `csti` checks the memory they share.
+- **J6:** a community chip pack can describe a microcontroller with several cores, so that `csti` checks the memory they share;
+- **J7:** an example updates the firmware of another chip over their link;
+- **J8:** a crate takes over that update, if the example proves useful.
 
 ## The format
 
@@ -484,6 +486,43 @@ The pack holds only what the checks need:
 _Evidence:_ packs for an i.MX RT1180 part and an STM32H7x5 or H7x7 part, kept as test data, with an error snapshot for each
 check. A channel between the two cores of one of them runs on hardware, recorded with COM-B1.
 
+## J7 Update example
+
+A chip that starts from its own flash, such as a motor controller, needs a way to get new firmware in the field. The central board sends it
+over the link they already share. This starts as an example, with no new crate or manifest section, because an update is only messages on a channel.
+
+1. Linux sends the length and the signature, then the image in pieces. The node answers each piece with the next offset it expects.
+2. The node writes the pieces with [`embassy-boot`](https://github.com/embassy-rs/embassy/tree/main/embassy-boot), checks the signature and restarts.
+3. The bootloader swaps the two copies. The node confirms the new one only after it has reconnected to the central board. Otherwise
+   the next restart brings the old one back.
+
+The example must follow these rules:
+
+- **The update has its own connection,** whose message types never change. A link refuses a peer with other types, so new motor messages would
+  otherwise lock Linux out of the old firmware that it has to update.
+- **The signature is checked before the swap.** The example does not replace secure boot.
+- **The node refuses an update while its motor runs.** Erasing flash can pause code that runs from the same flash.
+- **Two copies must fit.** On a chip with 128 KB of flash, about 50 to 58 KB remain for the firmware.
+
+The project owns its copy: the bootloader, the flash layout and the key. Supported chips do not need this, since Linux loads their firmware
+and the Yocto image carries it.
+
+_Evidence:_ a run between a supported board and an STM32G4 board over UART. It covers a good update, a wrong signature, power lost during the transfer and
+during the swap, firmware that never reconnects, and an update from a release with different motor messages.
+
+## J8 Update crate
+
+Once the example works, its messages become the first version of a `dfu` crate, an optional Expansion. The project names the image, the
+link and the public key in the manifest and calls one function at each end. The crate adds:
+
+- resuming, timeouts and a protocol version, which must keep working with boards already in the field;
+- a receiver trait with an `embassy-boot` adapter, so that other chips, such as the ESP32-C5, can use their own mechanism;
+- `csti` support for the flash layout, the bootloader build and signing.
+
+The manifest section and the names are decided then.
+
+_Evidence:_ the J7 runs repeated through the crate, and an update from the crate's previous protocol version.
+
 ## Order
 
 | Item | Needs                                    | Useful alone because                          |
@@ -494,12 +533,13 @@ check. A channel between the two cores of one of them runs on hardware, recorded
 | J4   | J1. CAN also needs COM-C2, memory COM-B1 | The two ends cannot disagree                  |
 | J5   | J1, and J4 for links between the chips   | One build for all boards                      |
 | J6   | J4 and COM-B1                            | Wrong shared memory fails the build           |
+| J7   | J1 and a UART link between two chips     | Projects have working update code to copy     |
+| J8   | J4 and a passing J7 run                  | Projects no longer maintain their own copy    |
 
 ## Open questions
 
-1. **Updating the other chips in the field.** Not decided, including whether Consortium should offer it at all.
-2. **Several identical nodes.** Four equal boards on one CAN bus need four pairs of identifiers, but one image has one
+1. **Several identical nodes.** Four equal boards on one CAN bus need four pairs of identifiers, but one image has one
    pair. Either the manifest lists the instances, or the node reads its number at boot. Decide with COM-C3.
-3. **C firmware.** STSPIN32G4 projects often start from ST's C motor control code. A `build` command with a declared output
+2. **C firmware.** STSPIN32G4 projects often start from ST's C motor control code. A `build` command with a declared output
    file could cover it, next to the C peers of [COM-A3](../roadmap/communication.md#com-a-c-interoperability). Decide after J1.
-4. **Other buses.** SPI needs [COM-F1](../roadmap/communication.md#com-f-spi-transport) first. Nothing is planned for PCIe.
+3. **Other buses.** SPI needs [COM-F1](../roadmap/communication.md#com-f-spi-transport) first. Nothing is planned for PCIe.

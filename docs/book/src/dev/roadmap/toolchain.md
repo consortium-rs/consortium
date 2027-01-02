@@ -86,5 +86,7 @@ STSPIN32G4 and STM32WB, i.MX 95 with i.MX 93, i.MX RT1186 and MCX N94, and i.MX 
 - [ ] **J4 Matched links** _(unscheduled)_ Declare a link between two cores once and generate matching code for both ends, over a bus or over memory that they share. Chip configuration stays in the application, as in [COM-C2](communication.md#com-c-wired-links).
 - [ ] **J5 Several supported chips** _(unscheduled)_ Build several AMP chips, such as an i.MX 95 and an i.MX 93, from one project and check the links between them.
 - [ ] **J6 Chip packs** _(unscheduled)_ Read a community data file that describes the cores, shared memory and mailbox of a microcontroller, such as i.MX RT1180, STM32H7x5 and H7x7 or ESP32-S3, and check memory links against it. These chips get no PAC, HAL or peripheral checks from Consortium.
+- [ ] **J7 Update example** _(unscheduled)_ Show how Linux updates the firmware of another chip over their link, with `embassy-boot` on the other chip. Check the signature, and roll back if the new firmware does not reconnect. Run it on an STM32G4 board.
+- [ ] **J8 Update crate** _(unscheduled)_ After J7 works, turn its messages into an optional `dfu` crate with a manifest section and a receiver trait for other chips.
 
 The first user is the planned test fixture, with a tool on the PC and Embassy firmware on the board.

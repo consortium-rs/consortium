@@ -89,7 +89,7 @@ tools over more targets.
 - INT-E1 needs EXP-B2 and EXP-D3.
 - INT-F1 comes before INT-F2. INT-F3.1 needs a QNX license and comes before INT-F3.2.
 - MNT-G1 comes before MNT-G2 and MNT-G3. INT-F2 can use it for a first RTIC run.
-- TCH-J1 comes before the rest of TCH-J, and TCH-J4 before J6. Memory links in TCH-J4 need COM-B1. CAN links in TCH-J4 need COM-C2.
+- TCH-J1 comes before the rest of TCH-J, and TCH-J4 before J6 and J8. TCH-J8 waits for a board run of J7. Memory links in TCH-J4 need COM-B1. CAN links in TCH-J4 need COM-C2.
 - EXP-C4.2 comes before C4.3. Signing on i.MX 93 in EXP-C3.3 needs C4.3.
 - COM-C1 needs a 3.3 V USB-UART adapter, a CAN transceiver and a CAN cable.
 
