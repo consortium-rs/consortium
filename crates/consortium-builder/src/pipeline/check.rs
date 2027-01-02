@@ -203,7 +203,8 @@ pub async fn plan_check(frozen: &Frozen, config: &CheckConfig) -> Result<CheckPl
                 eprintln!("warning: {warning}");
             }
             dts_files.push(consortium_cfg::emit::linux::FRAGMENT_NAME.into());
-            dts_files.push(rendered.wrapper_name);
+            dts_files.push(consortium_cfg::emit::linux::PROVENANCE_NAME.into());
+            dts_files.push(rendered.source_name);
         }
     }
 

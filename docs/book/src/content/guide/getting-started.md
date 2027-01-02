@@ -30,7 +30,7 @@ package letters.
 
 `mimx91` has no real-time core, so its project has the Linux application and no firmware.
 
-For a part that is not on the listed board, set `devkit` and check the memory settings
+For a part that is not on the listed board, set `[board] dts` and check the memory settings
 against your board's reserved memory.
 
 v0.9.0 and earlier accept only `stm32mp257f`, `mimx9352` and `mimx9596`.

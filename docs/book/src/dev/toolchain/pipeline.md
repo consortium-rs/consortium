@@ -42,7 +42,7 @@ takes a frozen system and a netlist.
 
 Shared analyses compute UIO layout, memory contracts, controller resources
 and vectors. Rust emission generates endpoint initialization and firmware
-linker inputs. Linux emission produces a DTS fragment and wrapper. Platform
+linker inputs. Linux emission produces a DTS fragment and a resolved board DTS. Platform
 emitters produce grant and boot-configuration snippets. The builder reads
 `Frozen::manifest()`, compiles endpoints and stages outputs.
 

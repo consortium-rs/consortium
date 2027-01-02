@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # COM-A3 ipc-can-fd with the external Linux peer.
 
+[board]
+devkit = "imx93-11x11-frdm"
+
 [profile]
 chip          = "mimx9352xvv"
-devkit        = "imx93-11x11-frdm"
 shared        = "../../../shared"
 deploy_root   = "/opt/consortium"
 sysroot       = "/"

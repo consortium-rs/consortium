@@ -3,16 +3,17 @@
 # melt-pot on i.MX95: CA55 Linux application + CM7 real-time firmware.
 # The M33 system-manager core is intentionally not used by this example.
 
+[board]
+# The preset selects the vendor board DTS. Omit the entire [board] table
+# to build on the generic `imx95.dtsi` instead. FRDM-IMX95 (15x15); see
+# `hil/bringup/Consortium.toml` for what this board needs from its BSP.
+devkit = "imx95-15x15-frdm"
+
 [profile]
 # The Rust compile targets are looked up from the embedded chip database for
 # this chip (CM7 firmware target and CA55 application target); they are not
 # listed here.
-chip = "mimx9596xvt"
-# Development board whose device tree the Linux device tree is built on. Its full
-# file stem is matched against the vendor DTS database; omit it to build on the
-# generic `imx95.dtsi` instead. FRDM-IMX95 (15x15); see
-# `hil/bringup/Consortium.toml` for what this board needs from its BSP.
-devkit      = "imx95-15x15-frdm"
+chip        = "mimx9596xvt"
 shared      = "../../shared"
 deploy_root = "/opt/consortium"
 # sysroot     = "/workspace/imx-yocto-bsp/build/tmp/sysroots"

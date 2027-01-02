@@ -1,0 +1,52 @@
+c26f016a2d638d170f4638db530b733228a18fc325739fb47747948623cf123a  imx95-15x15-frdm-consortium.dts
+
+/ {
+    reserved-memory {
+        #address-cells = <2>;
+        #size-cells = <2>;
+        ranges;
+
+        ipc_shm: ipc-shm@88300000 {
+            reg = <0x0 0x88300000 0x0 0x4000>;
+            no-map;
+        };
+
+        dbg_shm: dbg-shm@88304000 {
+            reg = <0x0 0x88304000 0x0 0x2000>;
+            no-map;
+        };
+    };
+};
+
+&mu7 {
+    /delete-property/ #mbox-cells;
+    compatible = "generic-uio";
+    linux,uio-name = "mu7";
+    status = "okay";
+};
+
+&cm7 {
+    /delete-property/ mboxes;
+    /delete-property/ mbox-names;
+    status = "okay";
+};
+
+&{/soc} {
+    ipc-shm@88300000 {
+        compatible = "generic-uio";
+        linux,uio-name = "ipc-shm";
+        reg = <0x0 0x88300000 0x0 0x4000>;
+        memory-region = <&ipc_shm>;
+        status = "okay";
+    };
+};
+
+&{/soc} {
+    dbg-shm@88304000 {
+        compatible = "generic-uio";
+        linux,uio-name = "dbg-shm";
+        reg = <0x0 0x88304000 0x0 0x2000>;
+        memory-region = <&dbg_shm>;
+        status = "okay";
+    };
+};

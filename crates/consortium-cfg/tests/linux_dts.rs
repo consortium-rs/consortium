@@ -20,30 +20,94 @@ use std::{
     fs,
     path::{Path, PathBuf},
     process::Command,
-    sync::atomic::{AtomicUsize, Ordering},
 };
 
 use consortium_cfg::{
     config::Party,
     emit::{
         bsp,
-        linux::{self, FRAGMENT_NAME, RenderedDts},
+        linux::{self, RenderedDts},
     },
     pipeline::compile_for_linux,
 };
 
 mod example_projects;
 
-#[test]
-fn example_wrappers_compile_with_kernel_includes() {
-    let Some(kernel) = std::env::var_os("CONSORTIUM_TEST_KERNEL") else {
-        return;
+fn vendor_kernel(family: &str) -> Option<PathBuf> {
+    let name = if family.starts_with("imx") {
+        "CONSORTIUM_TEST_IMX_KERNEL"
+    } else {
+        "CONSORTIUM_TEST_STM32_KERNEL"
     };
-    let kernel = PathBuf::from(kernel);
+    std::env::var_os(name).map(PathBuf::from)
+}
+
+#[test]
+fn vendor_board_snapshots() {
+    use std::io::Write;
+    use std::process::Stdio;
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let snapshots = root.join("tests/snapshots/dts_vendor");
+    for (family, project) in [
+        ("imx93", "melt-pot"),
+        ("imx95", "melt-pot"),
+        ("imx95", "ipc-rpmsg"),
+        ("stm32mp25", "melt-pot"),
+    ] {
+        let Some(kernel) = vendor_kernel(family) else {
+            continue;
+        };
+        let manifest = root
+            .join("../../examples")
+            .join(family)
+            .join(project)
+            .join("Consortium.toml");
+        let dts = verify(&manifest, &kernel).unwrap();
+        assert!(dts.warnings.is_empty(), "{:?}", dts.warnings);
+        // Vendor sources stay outside the repository. Pin every byte of the
+        // resolved DTS and snapshot the Consortium delta for readable diffs.
+        let mut hash = Command::new("sha256sum")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        hash.stdin
+            .take()
+            .unwrap()
+            .write_all(dts.source.as_bytes())
+            .unwrap();
+        let output = hash.wait_with_output().unwrap();
+        assert!(output.status.success());
+        let digest = String::from_utf8(output.stdout).unwrap();
+        let contents = format!(
+            "{}  {}\n\n{}",
+            digest.split_whitespace().next().unwrap(),
+            dts.source_name,
+            dts.fragment
+        );
+        let file = snapshots.join(format!("{family}-{project}.txt"));
+        if std::env::var_os("UPDATE_SNAPSHOTS").is_some_and(|v| v == "1") {
+            fs::create_dir_all(&snapshots).unwrap();
+            fs::write(&file, &contents).unwrap();
+        }
+        assert_eq!(fs::read_to_string(file).unwrap(), contents);
+    }
+}
+
+#[test]
+fn resolved_example_boards_compile_directly() {
     let mut errors = Vec::new();
     let mut verified = 0;
-    for (_, path) in example_projects::manifests() {
+    for (family, path) in example_projects::manifests() {
+        let Some(kernel) = vendor_kernel(family)
+            .or_else(|| std::env::var_os("CONSORTIUM_TEST_KERNEL").map(PathBuf::from))
+        else {
+            continue;
+        };
         match verify(&path, &kernel) {
+            Ok(dts) if vendor_kernel(family).is_some() && !dts.warnings.is_empty() => {
+                errors.push(format!("{}: {:?}", path.display(), dts.warnings))
+            }
             Ok(_) => verified += 1,
             Err(error) => errors.push(format!("{}: {error}", path.display())),
         }
@@ -54,7 +118,9 @@ fn example_wrappers_compile_with_kernel_includes() {
         verified,
         errors.join("\n")
     );
-    assert!(verified > 0);
+    if verified == 0 {
+        return;
+    }
     eprintln!("Compiled {verified} example device trees.");
 }
 
@@ -78,11 +144,8 @@ fn board_fragments_match_snapshots() {
     ] {
         let manifest = examples.join(family).join("melt-pot/Consortium.toml");
         let dts = verify(&manifest, &kernel).unwrap_or_else(|error| panic!("{board}: {error}"));
-        assert_eq!(dts.wrapper_name, format!("{board}-consortium.dts"));
-        assert_eq!(
-            dts.wrapper,
-            format!("#include \"{board}.dts\"\n#include \"{FRAGMENT_NAME}\"\n")
-        );
+        assert_eq!(dts.source_name, format!("{board}-consortium.dts"));
+        assert!(!dts.source.contains("consortium.dtsi"));
         let snapshot = snapshots.join(format!("{board}.dtsi"));
         if update {
             fs::write(&snapshot, &dts.fragment).unwrap();
@@ -118,8 +181,74 @@ fn verify(path: &Path, kernel: &Path) -> Result<RenderedDts, String> {
     if dts.fragment.contains("generic-uio") {
         assert!(kernel_files[0].1.contains("CONFIG_UIO_PDRV_GENIRQ=m"));
     }
-    compile_wrapper(kernel, &dts)?;
+    compile_board(&dts)?;
+    let trace: serde_json::Value = serde_json::from_str(&dts.provenance).unwrap();
+    for (node, resources) in trace["disabled"].as_object().unwrap() {
+        let causes = resources.as_array().unwrap();
+        if causes.is_empty() {
+            return Err(format!("missing input for disabled {node}"));
+        }
+        for key in causes {
+            if trace["grants"][key.as_str().unwrap()].is_null() {
+                return Err(format!("missing grant {key} for {node}"));
+            }
+        }
+    }
+    for (node, region) in trace["reservations"].as_object().unwrap() {
+        if region["from_board"] == false && region["resources"].as_array().unwrap().is_empty() {
+            return Err(format!("missing input for {node}"));
+        }
+    }
     Ok(dts)
+}
+
+#[test]
+fn custom_board_paths_are_relative_to_the_manifest() {
+    let project = std::env::temp_dir().join(format!("consortium-custom-{}", std::process::id()));
+    let kernel = project.join("linux");
+    let includes = project.join("include");
+    fs::create_dir_all(&includes).unwrap();
+    fs::create_dir_all(&kernel).unwrap();
+    fs::write(
+        includes.join("model.h"),
+        "#define MODEL \"Project board\"\n",
+    )
+    .unwrap();
+    fs::write(project.join("custom.dts"), r#"/dts-v1/;
+#include <model.h>
+/ { model = MODEL; clk_hse: hse { compatible = "fixed-clock"; #clock-cells = <0>; clock-frequency = <40000000>; }; };
+"#).unwrap();
+    let input = r#"
+[profile]
+chip = "stm32mp257fak3"
+shared = "./shared"
+deploy_root = "/opt/consortium"
+[board]
+dts = "custom.dts"
+include_dirs = ["include"]
+[clock.hse]
+rate = 40_000_000
+mode = "crystal"
+"#;
+    let path = project.join("Consortium.toml");
+    let frozen = compile_for_linux(input, &path, Some(&kernel)).unwrap();
+    let board = linux::render(&frozen, &kernel, &[], true).unwrap().unwrap();
+    assert_eq!(board.source_name, "custom-consortium.dts");
+    assert!(board.source.contains("Project board"));
+    for invalid in [
+        "[dts]\nbase = 'old'",
+        "[board]\ndevkit = 'kit'\ndts = 'custom.dts'",
+        "[board]",
+        "[board]\ndevkit = 'imx93-11x11-frdm'",
+        "[board]\ndevkit = 'custom'",
+    ] {
+        let src = format!("{}{}", input.split("[board]").next().unwrap(), invalid);
+        let err = compile_for_linux(&src, &path, None)
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("CFG0001"), "{err}");
+    }
+    fs::remove_dir_all(project).unwrap();
 }
 
 #[test]
@@ -146,6 +275,7 @@ fn stm32mp257_dtb_drops_mailboxes_added_by_bsp_override() {
         vendor.join("soc.dtsi"),
         r#"
 #define CK_SCMI_IPCC1 105
+/memreserve/ 0x80000000 0x1000;
 
 / {
     #address-cells = <2>;
@@ -179,7 +309,31 @@ fn stm32mp257_dtb_drops_mailboxes_added_by_bsp_override() {
     let rendered = linux::render(&frozen, &kernel, &["cm33".into()], true)
         .unwrap()
         .unwrap();
-    let dtb = compile_wrapper(&kernel, &rendered).unwrap();
+    let board = consortium_cfg::dts::parse_dts(&rendered.source).unwrap();
+    assert!(board.version);
+    assert!(
+        matches!(board.items.as_slice(), [consortium_cfg::dts::TopLevelItem::Root(node)] if node.name == "/")
+    );
+    assert!(rendered.source.contains("/memreserve/ 0x80000000 0x1000;"));
+    assert!(rendered.source.contains("clocks = <&scmi_clk 0x69>;"));
+    let trace: serde_json::Value = serde_json::from_str(&rendered.provenance).unwrap();
+    assert_eq!(trace["boot_defaults"]["op_tee"], "stm32mp257f-dk-ca35tdcid");
+    assert_eq!(trace["remoteproc"]["cm33"]["target"], "/remoteproc-m33");
+    assert_eq!(trace["memreserve"][0]["address"], "0x80000000");
+    assert_eq!(
+        trace["grants"]["remoteproc.cm33.flash"][0]["reason"]["chip_defaults"],
+        "STM32MP25"
+    );
+    let dbg = &trace["reservations"]["/reserved-memory/dbg-shm@20062000"];
+    assert_eq!(dbg["resources"][0], "dbg.cm33.memory");
+    assert_eq!(
+        trace["grants"]["dbg.cm33.memory"][0]["path"],
+        "dbg.cm33.memory"
+    );
+    for directive in ["#include", "/delete-", "&{/remoteproc-m33} {"] {
+        assert!(!rendered.source.contains(directive), "{directive}");
+    }
+    let dtb = compile_board(&rendered).unwrap();
     let decoded = run_dtc(["-I", "dtb", "-O", "dts", "-o", "-", "-"], &dtb).unwrap();
     let dt = consortium_cfg::dts::parse_dts(std::str::from_utf8(&decoded).unwrap()).unwrap();
     let tree = consortium_cfg::dts::resolve::ResolvedTree::new(&dt);
@@ -203,27 +357,11 @@ fn stm32mp257_dtb_drops_mailboxes_added_by_bsp_override() {
     fs::remove_dir_all(kernel).unwrap();
 }
 
-fn compile_wrapper(kernel: &Path, dts: &RenderedDts) -> Result<Vec<u8>, String> {
-    static NEXT_ID: AtomicUsize = AtomicUsize::new(0);
-    let dist = std::env::temp_dir().join(format!(
-        "consortium-dts-{}-{}",
-        std::process::id(),
-        NEXT_ID.fetch_add(1, Ordering::Relaxed)
-    ));
-    fs::create_dir_all(&dist).map_err(|error| error.to_string())?;
-    let result = (|| {
-        let wrapper = dist.join(&dts.wrapper_name);
-        fs::write(&wrapper, &dts.wrapper).map_err(|error| error.to_string())?;
-        fs::write(dist.join(FRAGMENT_NAME), &dts.fragment).map_err(|error| error.to_string())?;
-        let source =
-            linux::preprocess(kernel, dts.vendor, &wrapper).map_err(|error| error.to_string())?;
-        run_dtc(
-            ["-@", "-I", "dts", "-O", "dtb", "-o", "-", "-"],
-            source.as_bytes(),
-        )
-    })();
-    let _ = fs::remove_dir_all(&dist);
-    result
+fn compile_board(dts: &RenderedDts) -> Result<Vec<u8>, String> {
+    run_dtc(
+        ["-@", "-I", "dts", "-O", "dtb", "-o", "-", "-"],
+        dts.source.as_bytes(),
+    )
 }
 
 fn run_dtc<const N: usize>(args: [&str; N], contents: &[u8]) -> Result<Vec<u8>, String> {
@@ -304,13 +442,13 @@ chip = "stm32mp257fak3"
 shared = "./shared"
 deploy_root = "/opt/consortium"
 
-[dts]
-base = "test-board"
+[board]
+dts = "test-board.dts"
 
 [gpio]
 PA2 = { owner = "cm33", mode = "input" }
 "#;
-    let manifest = Path::new("Consortium.toml");
+    let manifest = &board.join("Consortium.toml");
     let frozen = compile_for_linux(input, manifest, Some(&kernel)).unwrap();
     let pad = frozen
         .ir()
@@ -366,8 +504,8 @@ fn handing_a_controller_to_firmware_releases_only_its_own_pinctrl_claim() {
 chip = "stm32mp257fak3"
 shared = "./shared"
 deploy_root = "/opt/consortium"
-[dts]
-base = "handoff"
+[board]
+dts = "arch/arm64/boot/dts/st/handoff.dts"
 [peripheral.i2c2]
 owner = "cm33"
 pin.sda = "PF0"
@@ -378,7 +516,7 @@ pin.scl = "PF2"
     assert!(dts.fragment.contains(r#"status = "disabled""#));
     assert!(dts.fragment.contains("/delete-property/ pinctrl-0;"));
     fs::write(&path, board.replace("disabled", "okay")).unwrap();
-    let error = compile_for_linux(input, Path::new("Consortium.toml"), Some(&kernel))
+    let error = compile_for_linux(input, &kernel.join("Consortium.toml"), Some(&kernel))
         .unwrap_err()
         .to_string();
     assert!(
@@ -394,8 +532,8 @@ chip = "stm32mp257fak3"
 shared = "./shared"
 deploy_root = "/opt/consortium"
 
-[dts]
-base = "ownership-board"
+[board]
+dts = "ownership-board.dts"
 
 [peripheral.i2c1]
 owner = "cm33"
@@ -419,7 +557,7 @@ fn stm32_ownership_fragment_matches_snapshot() {
     fs::create_dir_all(&headers).unwrap();
     fs::write(headers.join("input.h"), "#define BTN_0 0x100\n").unwrap();
     fs::write(
-        vendor.join("ownership-board.dts"),
+        kernel.join("ownership-board.dts"),
         r#"/dts-v1/;
 
 / {
@@ -467,21 +605,25 @@ fn stm32_ownership_fragment_matches_snapshot() {
     .unwrap();
     let dts = render_ownership(OWNERSHIP_MANIFEST, &kernel);
     insta::assert_snapshot!("stm32_ownership_fragment", dts.fragment);
+    assert!(dts.source.contains("linux,code = <0x100>"));
     if Command::new("dtc").arg("--version").output().is_ok() {
-        compile_wrapper(&kernel, &dts).unwrap();
+        compile_board(&dts).unwrap();
     }
     fs::remove_dir_all(kernel).unwrap();
 }
 
 #[test]
-fn stm32_ownership_wrapper_compiles_on_openstlinux() {
+fn stm32_ownership_board_compiles_on_openstlinux() {
     let Some(kernel) = std::env::var_os("CONSORTIUM_TEST_STM32_KERNEL") else {
         return;
     };
     let kernel = PathBuf::from(kernel);
     // The DK routes PA4 to USART2. PG9 is available to the M33.
     let manifest = OWNERSHIP_MANIFEST
-        .replace("ownership-board", "stm32mp257f-dk")
+        .replace(
+            r#"dts = "ownership-board.dts""#,
+            r#"devkit = "stm32mp257f-dk""#,
+        )
         .replace("PA4", "PG9");
     let dts = render_ownership(&manifest, &kernel);
     assert!(
@@ -491,7 +633,7 @@ fn stm32_ownership_wrapper_compiles_on_openstlinux() {
         dts.fragment
     );
     assert!(dts.fragment.contains("&i2c1 {"), "{}", dts.fragment);
-    compile_wrapper(&kernel, &dts).unwrap();
+    compile_board(&dts).unwrap();
 
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../examples/stm32mp25/hil/dma/Consortium.toml");
@@ -511,8 +653,8 @@ chip = "mimx9352avtxm"
 shared = "./shared"
 deploy_root = "/opt/consortium"
 
-[dts]
-base = "ownership-board"
+[board]
+dts = "ownership-board.dts"
 
 [peripheral.lpi2c2]
 owner = "cm33"
@@ -542,7 +684,7 @@ fn imx93_ownership_fragment_matches_snapshot() {
     let vendor = kernel.join("arch/arm64/boot/dts/freescale");
     fs::create_dir_all(&vendor).unwrap();
     fs::write(
-        vendor.join("ownership-board.dts"),
+        kernel.join("ownership-board.dts"),
         r#"/dts-v1/;
 
 / {
@@ -586,19 +728,24 @@ fn imx93_ownership_fragment_matches_snapshot() {
     let dts = render_ownership(&source, &kernel);
     insta::assert_snapshot!("imx93_ownership_fragment", dts.fragment);
     if Command::new("dtc").arg("--version").output().is_ok() {
-        compile_wrapper(&kernel, &dts).unwrap();
+        compile_board(&dts).unwrap();
     }
     fs::remove_dir_all(kernel).unwrap();
 }
 
 #[test]
-fn imx93_ownership_wrapper_compiles_on_frdm() {
-    let Some(kernel) = std::env::var_os("CONSORTIUM_TEST_KERNEL") else {
+fn imx93_ownership_board_compiles_on_frdm() {
+    let Some(kernel) = std::env::var_os("CONSORTIUM_TEST_IMX_KERNEL")
+        .or_else(|| std::env::var_os("CONSORTIUM_TEST_KERNEL"))
+    else {
         return;
     };
     let kernel = PathBuf::from(kernel);
     // The FRDM already routes LPI2C3 to GPIO_IO28/29. GPIO_IO00 is unclaimed.
-    let source = IMX93_OWNERSHIP_MANIFEST.replace("ownership-board", "imx93-11x11-frdm");
+    let source = IMX93_OWNERSHIP_MANIFEST.replace(
+        r#"dts = "ownership-board.dts""#,
+        r#"devkit = "imx93-11x11-frdm""#,
+    );
     let source = format!("{source}{IMX93_GPIO}");
     let dts = render_ownership(&source, &kernel);
     assert!(dts.fragment.contains("&iomuxc {"), "{}", dts.fragment);
@@ -608,7 +755,7 @@ fn imx93_ownership_wrapper_compiles_on_frdm() {
         "{}",
         dts.fragment
     );
-    compile_wrapper(&kernel, &dts).unwrap();
+    compile_board(&dts).unwrap();
 }
 
 /// The i.MX 95 System Manager grants eDMA5 channels in pairs (`EDMA2_CH2_3`), so
@@ -621,8 +768,8 @@ chip = "mimx9596xvt"
 shared = "./shared"
 deploy_root = "/opt/consortium"
 
-[dts]
-base = "ownership-board"
+[board]
+dts = "ownership-board.dts"
 
 [peripheral.edma5_2_ch2]
 owner = "cm7"
@@ -649,10 +796,10 @@ fn render_board(test: &str, vendor: &str, board: &str, manifest: &str) -> String
     let kernel = std::env::temp_dir().join(format!("consortium-{test}-{}", std::process::id()));
     let dir = kernel.join("arch/arm64/boot/dts").join(vendor);
     fs::create_dir_all(&dir).unwrap();
-    fs::write(dir.join("ownership-board.dts"), board).unwrap();
+    fs::write(kernel.join("ownership-board.dts"), board).unwrap();
     let dts = render_ownership(manifest, &kernel);
     if Command::new("dtc").arg("--version").output().is_ok() {
-        compile_wrapper(&kernel, &dts).unwrap();
+        compile_board(&dts).unwrap();
     }
     fs::remove_dir_all(kernel).unwrap();
     dts.fragment
@@ -707,8 +854,8 @@ chip = "stm32mp257fak3"
 shared = "./shared"
 deploy_root = "/opt/consortium"
 
-[dts]
-base = "ownership-board"
+[board]
+dts = "ownership-board.dts"
 
 [peripheral.i2c2]
 owner = "ap"
@@ -784,8 +931,8 @@ chip = "mimx9352avtxm"
 shared = "./shared"
 deploy_root = "/opt/consortium"
 
-[dts]
-base = "ownership-board"
+[board]
+dts = "ownership-board.dts"
 
 [peripheral.lpi2c3]
 owner = "ap"
@@ -829,8 +976,8 @@ chip = "mimx9131dvvxj"
 shared = "./shared"
 deploy_root = "/opt/consortium"
 
-[dts]
-base = "ownership-board"
+[board]
+dts = "ownership-board.dts"
 
 [peripheral.lpi2c3]
 owner = "ap"
@@ -843,6 +990,6 @@ pin.sda = "GPIO_IO28"
 }
 
 fn render_ownership(input: &str, kernel: &Path) -> RenderedDts {
-    let frozen = compile_for_linux(input, Path::new("Consortium.toml"), Some(kernel)).unwrap();
+    let frozen = compile_for_linux(input, &kernel.join("Consortium.toml"), Some(kernel)).unwrap();
     linux::render(&frozen, kernel, &[], true).unwrap().unwrap()
 }

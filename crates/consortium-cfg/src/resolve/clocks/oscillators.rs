@@ -88,7 +88,7 @@ pub(super) fn initialize(
                         oscillator.name
                     ),
                 ),
-                path("dts").key("base"),
+                path("board"),
                 None,
             )?;
         }

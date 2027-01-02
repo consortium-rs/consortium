@@ -21,6 +21,8 @@ codecs), **cfg** (manifest, pipeline, generated code), **HAL** (PACs, chip HALs,
 
 ## Unreleased
 
+- **2027-01-02** **Data/cfg/builder/CLI.** `TCH-A1` `[board]` replaces `[profile] devkit` and `[dts]`. The build writes one resolved Linux
+  device tree and a report that traces its grants, reservations and disabled nodes. ([Toolchain](toolchain.md))
 - **2027-01-02** **HIL.** On the FRDM-IMX93 Linux could read the M33's secure RAM and reach its ELE mailbox. The secure side closed both, also
   across a restart of the M33, through a temporary patch that is not in the tree. See the [log](../verification/log/jan-2-secure-link.md#close-run).
 - **2027-01-02** **HIL.** `EXP-C4.5` The FRDM-IMX93's secure stage closes its RAM and the M33's ELE mailbox to Linux. So does the C firmware example. ([Expansion](expansion.md))

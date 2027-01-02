@@ -128,7 +128,7 @@ pub(crate) fn import(ir: &mut IrBuilder) -> Result<(), CfgError> {
                 owner: Owner::Bsp,
                 access: Access::Rw,
                 origin: Origin {
-                    path: path("dts").key("base"),
+                    path: path("board"),
                     reason: Reason::Imported { file, line, node },
                 },
             },

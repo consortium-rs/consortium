@@ -13,15 +13,16 @@
 # melt-pot on STM32MP257: CA35 Linux application + CM33 real-time firmware.
 # The CM0+ low-power core is intentionally not used by this example.
 
+[board]
+# The preset selects the vendor board DTS. Omit the entire [board] table
+# to build on the generic `stm32mp257.dtsi` instead.
+devkit = "stm32mp257f-dk"
+
 [profile]
 # The Rust compile targets are looked up from the embedded chip database for
 # this chip (CM33 firmware target and CA35 application target); they are not
 # listed here.
-chip = "stm32mp257fak3"
-# Development board whose device tree the Linux device tree is built on. Its full
-# file stem is matched against the vendor DTS database; omit it to build on the
-# generic `stm32mp257.dtsi` instead.
-devkit      = "stm32mp257f-dk"
+chip        = "stm32mp257fak3"
 shared      = "../../../shared"
 deploy_root = "/opt/consortium"
 # sysroot     = "/workspace/stm32mp-yocto-bsp/build-openstlinuxweston-stm32mp2/tmp-glibc/sysroots"

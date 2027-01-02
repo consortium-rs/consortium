@@ -533,7 +533,6 @@ fn consortium_toml(project: &Project, chip: &ChipProfile, vars: &Vars) -> String
         "# Resolved against the embedded chip database, which also supplies the Rust
 # targets for the endpoints.
 chip = \"{chip}\"
-{devkit}
 shared        = \"./shared\"
 deploy_root   = \"/opt/{name}\"
 kernel_recipe = \"{recipe}\"
@@ -543,6 +542,7 @@ kernel_recipe = \"{recipe}\"
 # Every endpoint crate is a member of the Cargo workspace in `Cargo.toml` beside
 # this file, and builds into its `target/`.
 workspace = \"unified\"
+{devkit}
 {remoteproc}
 [endpoints]
 # Runtime endpoint name -> crate root.
@@ -635,22 +635,18 @@ mtu           = 128
     )
 }
 
-/// `[profile] devkit`, commented out unless the board carries this part, and what is
+/// `[board] devkit`, commented out unless the board carries this part, and what is
 /// left to check on the user's own board.
 fn devkit(part: &Part, chip: &ChipProfile) -> String {
     let stem = chip.devkit;
     let board = part.family.board();
     let mut out = if part.on_board() {
         format!(
-            "# Board device tree, matched by full file stem in the kernel checkout given to
-# `csti build --linux <DIR>`. Remove it to build on the bare SoC `.dtsi`.
-devkit        = \"{stem}\""
+            "\n[board]\n# Board source from the kernel checkout supplied to csti build --linux.\ndevkit = \"{stem}\""
         )
     } else {
         format!(
-            "# Name your board's device tree here, by its full file stem in the kernel checkout
-# given to `csti build --linux <DIR>`. Without it the build uses the bare SoC `.dtsi`.
-# devkit = \"{stem}\""
+            "\n# Select a development kit or supply your own board file beside Consortium.toml.\n# [board]\n# devkit = \"{stem}\"\n# dts = \"board.dts\""
         )
     };
     if chip.firmware.is_none() {

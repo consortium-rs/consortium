@@ -66,7 +66,7 @@ def prepare(board, mode, index=0, devkit=None, output=None, sram=False):
     profile = base["profile"]
     if sram and (board != "stm32mp25" or mode == "memory"):
         raise ValueError("--sram needs an STM32MP25 RPMsg mode or memory-timing")
-    if not sram and not index and (devkit is None or devkit == profile["devkit"]):
+    if not sram and not index and (devkit is None or devkit == base["board"]["devkit"]):
         return source
 
     dest = (output or ROOT / "target/rpmsg-hil") / board / (mode + "-sram" * sram)
@@ -92,7 +92,10 @@ def prepare(board, mode, index=0, devkit=None, output=None, sram=False):
         text = text.replace(f"[remoteproc.{core}]\n", f"[remoteproc.{core}]\n{SRAM}")
     if devkit is not None:
         set_value("devkit", devkit)
-        if board == "imx95" and devkit not in (profile["devkit"], "imx95-15x15-frdm"):
+        if board == "imx95" and devkit not in (
+            base["board"]["devkit"],
+            "imx95-15x15-frdm",
+        ):
             # The EVK loader permits DDR. Only FRDM needs the TCM overrides.
             text = re.sub(r"^(vector|flash|ram)\s*=.*\n", "", text, flags=re.MULTILINE)
             if mode == "memory":

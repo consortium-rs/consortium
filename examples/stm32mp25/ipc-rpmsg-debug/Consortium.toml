@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 
+[board]
+devkit = "stm32mp257f-dk"
+
 [profile]
 chip        = "stm32mp257fak3"
-devkit      = "stm32mp257f-dk"
 deploy_root = "/opt/consortium"
 sysroot     = "/"
 workspace   = "nested"

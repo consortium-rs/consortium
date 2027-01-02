@@ -70,6 +70,7 @@ pub struct Codegen {
     options: CodegenOptions,
     output: String,
     indent: usize,
+    hex_cells: bool,
 }
 
 impl Codegen {
@@ -79,7 +80,13 @@ impl Codegen {
             options,
             output: String::new(),
             indent: 0,
+            hex_cells: false,
         }
+    }
+
+    pub(crate) fn with_hex_cells(mut self) -> Self {
+        self.hex_cells = true;
+        self
     }
 
     /// Generate a file.
@@ -321,6 +328,9 @@ impl Codegen {
 
     fn print_cell(&mut self, cell: &Cell) {
         match cell {
+            Cell::Number(value) if self.hex_cells => {
+                let _ = write!(self.output, "{value:#x}");
+            }
             Cell::Number(value) => {
                 let _ = write!(self.output, "{value}");
             }

@@ -260,7 +260,7 @@ impl RecipeSpec {
 
 /// The integration guide written alongside the staged hardware and application artifacts.
 pub fn dist_readme(
-    wrapper: Option<&str>,
+    board_source: Option<&str>,
     kernel: &[String],
     platform: bool,
     uio: bool,
@@ -268,10 +268,10 @@ pub fn dist_readme(
 ) -> String {
     let mut out = String::from("# Consortium distribution\n\n");
     out.push_str("Generated endpoints are staged under `app/` or `firmware/`. A generated Linux application includes a service under `systemd/`. Optional trusted application and HMI files are under `ta/`, `www/`, or `hmi/`.\n");
-    if let Some(name) = wrapper {
+    if let Some(name) = board_source {
         out.push_str("\n## Linux device tree\n\n");
         let dtb = name.strip_suffix(".dts").unwrap_or(name);
-        writeln!(out, "- Add `dts/linux/consortium.dtsi` as the last include of your BSP board source, or build `dts/linux/{name}` with the BSP kernel include paths. The wrapper includes the BSP board source followed by the Consortium fragment.\n- The compiled tree is staged as `dts/linux/{dtb}.dtb`.").unwrap();
+        writeln!(out, "- Add `dts/linux/consortium.dtsi` as the last include of your BSP board source, or compile `dts/linux/{name}` directly. The complete source already contains the Consortium edits.\n- Trace grants, reservations and disabled nodes in `dts/linux/consortium-origins.json`.\n- The compiled tree is staged as `dts/linux/{dtb}.dtb`.").unwrap();
     }
     if !kernel.is_empty() {
         out.push_str("\n## Kernel configuration\n\n");

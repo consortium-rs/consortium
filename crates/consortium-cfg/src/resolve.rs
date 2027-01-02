@@ -1550,7 +1550,16 @@ impl Resolver<'_> {
                     None,
                 )?;
             }
-            let secure_stage = stage_supported && stage_override.unwrap_or(true);
+            let secure_stage = stage_supported
+                && stage_override.unwrap_or_else(|| {
+                    self.config
+                        .board
+                        .as_ref()
+                        .and_then(|board| board.preset())
+                        .is_none_or(|preset| {
+                            preset.boot == consortium_data::config::board::BootDefaults::SecureStage
+                        })
+                });
             if secure_stage {
                 for party in self.config.endpoints.keys().filter(|party| {
                     party.core() == core && matches!(party, Party::Mcore { secure: true, .. })

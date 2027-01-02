@@ -1,12 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
 
+[board]
+# The FRDM-IMX93 preset selects
+# `arch/arm64/boot/dts/freescale/imx93-11x11-frdm.dts`.
+devkit = "imx93-11x11-frdm"
+
 [profile]
 # The Rust compile targets are looked up from the embedded chip database for
 # this chip (CM33 firmware target and CA55 application target).
-chip = "mimx9352xvv"
-# FRDM-IMX93. Matched against the vendor DTS database by full file stem; see
-# `arch/arm64/boot/dts/freescale/imx93-11x11-frdm.dts`.
-devkit        = "imx93-11x11-frdm"
+chip          = "mimx9352xvv"
 shared        = "../../shared"
 deploy_root   = "/opt/consortium"
 sysroot       = "/"
