@@ -3,6 +3,10 @@
 The static site for [csti.dev](https://csti.dev), built with Vite+ and deployed
 to Cloudflare Pages from `dist/` (see `wrangler.toml`).
 
+Every push to `main` deploys this page and the book through
+`.github/workflows/deploy-sites.yml`. It needs the repository secrets
+`CLOUDFLARE_API_TOKEN` (permission: Cloudflare Pages, Edit) and `CLOUDFLARE_ACCOUNT_ID`.
+
 ```bash
 vp install          # from the repository root
 cd docs/landing

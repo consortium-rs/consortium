@@ -1,0 +1,68 @@
+name: deploy sites
+
+# Publishes https://csti.dev (docs/landing) and https://book.csti.dev (docs/book) to
+# Cloudflare Pages on every push to `main`. Each directory's `wrangler.toml` names its
+# Pages project and output directory.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Never interrupt a running deploy. A newer push replaces one that is still waiting.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  WRANGLER_VERSION: 4.173.1
+
+jobs:
+  deploy:
+    name: landing page and book
+    # A manual run from another branch would publish it to production.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6.0.3
+
+      - name: Setup mdBook
+        uses: taiki-e/install-action@v2
+        with:
+          tool: mdbook@0.5.4
+
+      - name: Setup vite+
+        uses: voidzero-dev/setup-vp@v1
+        with:
+          node-version: '24'
+          cache: true
+
+      - name: Install Vite+ dependencies
+        run: vp install
+
+      # Build both before deploying either, so a broken build publishes nothing.
+      - name: Build the landing page
+        working-directory: docs/landing
+        run: vp run build
+
+      - name: Build the book
+        run: mdbook build docs/book
+
+      - name: Deploy the landing page
+        working-directory: docs/landing
+        run: npx --yes "wrangler@${WRANGLER_VERSION}" pages deploy --branch main
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      - name: Deploy the book
+        working-directory: docs/book
+        run: npx --yes "wrangler@${WRANGLER_VERSION}" pages deploy --branch main
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
