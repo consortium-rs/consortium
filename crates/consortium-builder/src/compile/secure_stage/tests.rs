@@ -254,6 +254,30 @@ fn linux_does_not_load_the_secure_ram() {
     image.fails("would make Linux write to 'S_RAM'");
 }
 
+/// A section that the linker script puts beside the stage's own, such as `.uninit`, is
+/// not a part of it. It has no contents either, so only its name tells them apart.
+#[test]
+fn only_the_stage_reserves_secure_ram() {
+    let mut image = Fixture::secure();
+    let mut uninit = Section::new(".uninit", STATE + 0x100, Vec::new());
+    uninit.reserve = 0x10;
+    image.sections.push(uninit);
+    image.fails(".uninit (runs at 0x20000100, loads at 0x20000100) falls in 'S_RAM'");
+
+    // In one segment with the stage's state.
+    let mut image = Fixture::secure();
+    image.section(".s_state").reserve = 0x110;
+    let mut uninit = Section::new(".uninit", STATE + 0x100, Vec::new());
+    uninit.reserve = 0x10;
+    image.sections.push(uninit);
+    let mut bytes = image.elf();
+    // Only the first segment loads, and it covers both sections.
+    bytes[52 + 32 * (image.sections.len() - 1)] = 0;
+    unload_ram(&mut bytes, &layout()).unwrap();
+    let error = check(&bytes, &layout()).unwrap_err();
+    assert!(error.contains(".uninit (runs at 0x20000000"), "{error}");
+}
+
 #[test]
 fn boot_section_starts_at_the_boot_address() {
     let mut image = Fixture::secure();
